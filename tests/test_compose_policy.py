@@ -177,6 +177,23 @@ class ComposePolicyTests(unittest.TestCase):
     def test_runtime_allows_declared_tmpfs_mount(self):
         self.assertTrue(validate_runtime_inspect(runtime_inspect()))
 
+    def test_runtime_allows_docker_managed_device_tmpfs_mounts(self):
+        data = runtime_inspect()
+        data["Mounts"].extend([
+            {"Type": "tmpfs", "Source": "", "Destination": "/dev"},
+            {"Type": "tmpfs", "Source": "", "Destination": "/dev/shm"},
+        ])
+        self.assertTrue(validate_runtime_inspect(data))
+
+    def test_runtime_rejects_unexpected_tmpfs_mount(self):
+        data = runtime_inspect()
+        data["Mounts"].append({
+            "Type": "tmpfs", "Source": "", "Destination": "/opt/extra"
+        })
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+
     def test_runtime_allows_docker_managed_read_only_metadata_mounts(self):
         data = runtime_inspect()
         data["Mounts"].extend([
