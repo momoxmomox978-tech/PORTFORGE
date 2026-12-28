@@ -5,7 +5,8 @@ from portforge import validate_compose_config, validate_runtime_inspect
 def config():
     return {"services": {"lab": {
         "ports": [{"published": "8080", "target": 8080, "host_ip": "127.0.0.1", "protocol": "tcp"}],
-        "read_only": True, "tmpfs": ["/tmp"], "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"]
+        "read_only": True, "tmpfs": ["/tmp"], "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"],
+        "pids_limit": 128, "mem_limit": "256m", "cpus": 1.0
     }}}
 
 
@@ -16,6 +17,9 @@ def runtime_inspect():
         "HostConfig": {
             "Privileged": False,
             "ReadonlyRootfs": True,
+            "PidsLimit": 128,
+            "Memory": 268435456,
+            "NanoCpus": 1000000000,
             "CapDrop": ["ALL"],
             "SecurityOpt": ["no-new-privileges:true"],
             "NetworkMode": "portforge_default",
@@ -112,6 +116,24 @@ class ComposePolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_compose_config(cfg)
 
+    def test_rejects_unbounded_pid_limit(self):
+        cfg = config()
+        cfg["services"]["lab"]["pids_limit"] = 0
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_excessive_memory_limit(self):
+        cfg = config()
+        cfg["services"]["lab"]["mem_limit"] = "1g"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_unbounded_cpu_limit(self):
+        cfg = config()
+        cfg["services"]["lab"]["cpus"] = 0
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
     def test_requires_read_only_root(self):
         cfg = config()
         cfg["services"]["lab"]["read_only"] = False
@@ -171,6 +193,24 @@ class ComposePolicyTests(unittest.TestCase):
     def test_runtime_rejects_gpu_requests(self):
         data = runtime_inspect()
         data["HostConfig"]["DeviceRequests"] = [{"Driver": "nvidia"}]
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_wrong_pid_limit(self):
+        data = runtime_inspect()
+        data["HostConfig"]["PidsLimit"] = 0
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_wrong_memory_limit(self):
+        data = runtime_inspect()
+        data["HostConfig"]["Memory"] = 0
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_wrong_cpu_limit(self):
+        data = runtime_inspect()
+        data["HostConfig"]["NanoCpus"] = 0
         with self.assertRaises(ValueError):
             validate_runtime_inspect(data)
 
