@@ -9,11 +9,11 @@ PORTFORGE is an open-source Docker learning lab for practicing application secur
 ## Features
 - Exactly one published TCP port: `127.0.0.1:8080`.
 - Intermediate BOLA/IDOR challenge with vulnerable and defensive routes.
-- Health endpoint, version reporting, and runtime verifier for the actual Docker port binding.
+- Health endpoint, version reporting, and runtime verifier for actual Docker port binding and isolation settings.
 - Non-root container, read-only root filesystem, dropped capabilities, no-new-privileges.
 - Defensive HTTP response headers and strict record-ID validation.
 - Structured privacy-conscious API event logs (route category, method, status, timestamp only).
-- Automated API and Compose-policy regression tests.
+- Automated API, Compose-policy, and runtime-inspection regression tests.
 
 ## Requirements
 Python 3.10+ and Docker Engine/Desktop with Docker Compose plugin.
@@ -25,7 +25,7 @@ cd PORTFORGE
 python portforge.py check
 python portforge.py up
 ```
-Open `http://127.0.0.1:8080`. The `up` command checks the Compose policy, starts the lab, verifies the actual Docker port binding, and checks local health.
+Open `http://127.0.0.1:8080`. The `up` command checks the Compose policy, starts the lab, verifies the actual Docker port binding and runtime isolation settings, and checks local health.
 
 ## Commands
 ```bash
@@ -50,7 +50,7 @@ The `X-Lab-User` header is a toy identity, not authentication. Never use it in p
 Each API response emits one JSON event with a timestamp, HTTP method, route category, and status code. Logs intentionally exclude client addresses, identity headers, raw paths, query strings, record IDs, and response bodies. These logs are for local learning and are not a production audit system.
 
 ## Single-port and isolation policy
-The only host publication is `127.0.0.1:8080 -> container:8080/tcp`. Startup rejects extra services, ports, public binds, host networking, privileged mode, and host volume mounts. The container uses a read-only root filesystem, drops all Linux capabilities, and enables no-new-privileges.
+The only host publication is `127.0.0.1:8080 -> container:8080/tcp`. Startup rejects extra services, ports, public binds, host networking, privileged mode, and host volume mounts. The runtime verifier independently checks the running container's read-only root filesystem, dropped capabilities, no-new-privileges setting, absence of host mounts, and loopback-only port binding.
 
 ## Tests
 ```bash
