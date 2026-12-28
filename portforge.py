@@ -78,9 +78,23 @@ def validate_runtime_inspect(data):
     if not user or user in {"root", "0", "0:0", "root:root"}:
         raise ValueError("container must run as a non-root user")
     mounts = data.get("Mounts", [])
-    if (len(mounts) != 1 or mounts[0].get("Type") != "tmpfs"
-            or mounts[0].get("Destination") != "/tmp"):
+    tmpfs_mounts = [mount for mount in mounts if mount.get("Type") == "tmpfs"]
+    if (len(tmpfs_mounts) != 1 or tmpfs_mounts[0].get("Destination") != "/tmp"):
         raise ValueError("exactly the declared /tmp tmpfs mount is required")
+    # Docker automatically injects these read-only container metadata files.
+    # They are not Compose host-volume mounts; reject every other undeclared mount.
+    docker_metadata_paths = {"/etc/hosts", "/etc/hostname", "/etc/resolv.conf"}
+    unexpected_mounts = [
+        mount for mount in mounts
+        if mount.get("Type") != "tmpfs"
+        and not (
+            mount.get("Type") == "bind"
+            and mount.get("Destination") in docker_metadata_paths
+            and mount.get("RW") is False
+        )
+    ]
+    if unexpected_mounts:
+        raise ValueError("runtime contains an unexpected host or writable mount")
 
     ports = data.get("NetworkSettings", {}).get("Ports", {})
     bindings = ports.get("8080/tcp", [])
