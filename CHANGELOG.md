@@ -15,9 +15,12 @@ This file is the project's version-by-version change log. New entries are added 
 - Require exactly one `/tmp` tmpfs mount in Compose policy and runtime inspection.
 - Expand API regression coverage for health and metadata, ownership checks, invalid IDs, query strings, response headers, unique request IDs, bodyless HEAD, unsupported methods, and unknown routes.
 - Extend runtime regression tests for tmpfs policy, host namespace rejection (PID, IPC, UTS, user, cgroup), and device/GPU passthrough rejection.
+- Enforce resource ceilings of 128 processes, 256 MiB RAM, and 1 CPU in Compose and runtime inspection.
+- Pin the Python base image to the 3.12.16 Alpine 3.25 patch tag.
+- Extend source and policy tests for resource limits and Docker healthcheck configuration.
 - Keep the lab bound to the single loopback-only published port `127.0.0.1:8080`.
 
-**Verification:** A GitHub Actions run passed compilation, Python tests, Compose policy validation, and image build for an earlier 1.0.6 commit. That run did not include a live Docker runtime smoke-test step. The latest isolation-policy changes are awaiting their own CI result.
+**Verification:** A GitHub Actions run passed compilation, Python tests, Compose policy validation, and image build for an earlier 1.0.6 commit. That run did not include a live Docker runtime smoke-test step. The namespace/device isolation changes passed GitHub Actions including a live Docker runtime smoke test. The latest resource-limit and base-image changes are awaiting their own CI result.
 
 ## v1.0.5 — Stable release
 
