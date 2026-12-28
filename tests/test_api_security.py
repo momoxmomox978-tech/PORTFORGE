@@ -93,6 +93,22 @@ class APISecurityTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("positive integer", payload["error"])
 
+
+    def test_unsupported_post_returns_json_405_with_security_headers(self):
+        request = Request(self.base + "/secure/records/2", data=b"{}", method="POST",
+                          headers={"Content-Type": "application/json"})
+        try:
+            response = urlopen(request, timeout=3)
+        except HTTPError as error:
+            response = error
+        with response:
+            payload = json.loads(response.read().decode("utf-8"))
+            self.assertEqual(response.status, 405)
+            self.assertEqual(payload["error"], "method not allowed")
+            self.assertEqual(response.headers["Allow"], "GET")
+            self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+
     def test_audit_log_is_structured_and_does_not_leak_identity(self):
         output = io.StringIO()
         with redirect_stdout(output):
