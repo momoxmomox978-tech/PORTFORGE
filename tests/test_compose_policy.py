@@ -5,7 +5,7 @@ from portforge import validate_compose_config, validate_runtime_inspect
 def config():
     return {"services": {"lab": {
         "ports": [{"published": "8080", "target": 8080, "host_ip": "127.0.0.1", "protocol": "tcp"}],
-        "read_only": True, "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"]
+        "read_only": True, "tmpfs": ["/tmp"], "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"]
     }}}
 
 
@@ -75,6 +75,18 @@ class ComposePolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_compose_config(cfg)
 
+    def test_rejects_missing_tmpfs(self):
+        cfg = config()
+        cfg["services"]["lab"]["tmpfs"] = []
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_additional_tmpfs_mount(self):
+        cfg = config()
+        cfg["services"]["lab"]["tmpfs"] = ["/tmp", "/var/tmp"]
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
     def test_requires_read_only_root(self):
         cfg = config()
         cfg["services"]["lab"]["read_only"] = False
@@ -117,6 +129,24 @@ class ComposePolicyTests(unittest.TestCase):
     def test_runtime_rejects_extra_host_port_binding(self):
         data = runtime_inspect()
         data["HostConfig"]["PortBindings"]["9090/tcp"] = []
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_missing_tmpfs(self):
+        data = runtime_inspect()
+        data["Mounts"] = []
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_host_pid_namespace(self):
+        data = runtime_inspect()
+        data["HostConfig"]["PidMode"] = "host"
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_device_passthrough(self):
+        data = runtime_inspect()
+        data["HostConfig"]["Devices"] = [{"PathOnHost": "/dev/example"}]
         with self.assertRaises(ValueError):
             validate_runtime_inspect(data)
 
