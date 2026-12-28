@@ -31,7 +31,11 @@ class APISecurityTests(unittest.TestCase):
         cls.thread.join(timeout=2)
 
     def request_json(self, path, headers=None):
-        request = Request(self.base + quote(path, safe="/"), headers=headers or {})
+        route, separator, query = path.partition("?")
+        target = self.base + quote(route, safe="/")
+        if separator:
+            target += "?" + query
+        request = Request(target, headers=headers or {})
         try:
             response = urlopen(request, timeout=3)
         except HTTPError as error:
@@ -81,7 +85,7 @@ class APISecurityTests(unittest.TestCase):
     def test_audit_log_is_structured_and_does_not_leak_identity(self):
         output = io.StringIO()
         with redirect_stdout(output):
-            self.request_json("/secure/records/1?private=query", {"X-Lab-User": "private-user"})
+            self.request_json("/secure/records/2?private=query", {"X-Lab-User": "private-user"})
         event = json.loads(output.getvalue().strip().splitlines()[-1])
         self.assertEqual(event["event"], "api_response")
         self.assertEqual(event["route"], "secure_record")
