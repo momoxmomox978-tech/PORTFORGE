@@ -1,92 +1,82 @@
-# PORTFORGE 1.0.0 — Intermediate Local Lab
+# PORTFORGE 1.0.1-dev — Intermediate Local Lab
 
 **One Port. One Target. One Flag.**
 
-PORTFORGE is a standalone, open-source cybersecurity training project. It is separate from VulnForge and is designed for intermediate learners using a deliberately flawed toy API inside a local Docker container.
+PORTFORGE is a standalone, open-source cybersecurity learning project. It is separate from VulnForge and demonstrates broken object-level authorization in a deliberately small API running inside a local Docker container.
 
-> **Development status:** The first runnable lab implementation is on the `development/1.0.0` branch. It is not yet a stable release. The exercise is intentionally limited to this local container.
+> **Status:** Development build. The source-level API tests run in CI. Run the Docker lab locally to verify container behavior before treating any build as a stable release.
 
-## What is included
+## What's included
 
-- One Docker service and exactly one published TCP port.
-- Host binding restricted to `127.0.0.1:8080`.
-- A small HTTP records API demonstrating a broken access-control lesson.
-- A local flag in the training record.
-- A lifecycle helper that checks Docker Compose configuration before starting.
-- Automated source-policy tests and GitHub Actions checks.
-- MIT open-source license.
+- Exactly one published TCP port: `127.0.0.1:8080`.
+- One local Docker service, running as a non-root user.
+- A deliberately vulnerable records route for the lesson.
+- A paired defensive route demonstrating per-record ownership checks.
+- A health endpoint and a Docker lifecycle helper.
+- Automated API behavior and source-policy tests.
+- MIT license, contribution guide, and security policy.
 
 ## Requirements
 
-- Python 3.10 or newer.
-- Docker Engine or Docker Desktop with the Docker Compose plugin.
+- Python 3.10+
+- Docker Engine or Docker Desktop with Docker Compose plugin
 
-## Run the lab
-
-Clone this repository, then enter its directory:
+## Install and run
 
 ```bash
 git clone https://github.com/momoxmomox978-tech/PORTFORGE.git
 cd PORTFORGE
-git checkout development/1.0.0
-```
-
-Check the single-port policy before starting:
-
-```bash
 python portforge.py check
-```
-
-Start the local lab:
-
-```bash
 python portforge.py up
 ```
 
-Open the lab at **http://127.0.0.1:8080**. The landing page describes the exercise and its scope. Work only with this local lab endpoint.
+Open `http://127.0.0.1:8080`. The root page describes the exercise. The only authorized target is this local container.
 
-When finished:
+Useful commands:
 
 ```bash
 python portforge.py status
+python portforge.py logs
 python portforge.py down
 ```
 
-## Challenge learning objective
+## Learning objective
 
-The sample records API is intentionally missing per-record authorization. Compare the sample record with the neighboring training record identifier in this toy service, observe the access-control mistake, and identify how an application should enforce ownership checks on every record request.
+The challenge demonstrates broken object-level authorization (BOLA/IDOR) in a toy records API:
 
-The challenge flag is a local training token. It is not a credential and must never be reused elsewhere.
+- `/api/records/<id>` is intentionally vulnerable so learners can observe why an object identifier is not proof of permission.
+- `/secure/records/<id>` is the defensive comparison. It checks the training owner identity for each requested record and returns `403` when the owner does not match.
+- `/health` reports whether the local service is responding.
 
-## Single-port guarantee
+The `X-Lab-User` header is a teaching identity only, not real authentication. Do not reuse this toy pattern in production. Real applications must derive identity from a trusted authenticated session and enforce authorization server-side for every object.
 
-The Compose configuration publishes only:
+The flag is a local training token, not a credential.
+
+## Single-port policy
+
+The Compose configuration publishes exactly:
 
 ```text
 127.0.0.1:8080 -> container:8080/tcp
 ```
 
-The helper checks the rendered Compose configuration and refuses to start if the service count, port count, host address, port number, or protocol differs from the expected policy. It never selects a different port automatically.
+Before startup, `portforge.py check` inspects the rendered Compose configuration and refuses to start if the service or port policy differs. The tool does not scan other hosts, search other ports, or choose a different port automatically.
 
 ## Tests
 
-Run the checks without starting Docker:
+Run source and API tests without Docker:
 
 ```bash
 python -m compileall -q portforge.py portforge tests
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs these checks on pushes to the development branch and on pull requests to main.
+GitHub Actions runs these checks on pushes and pull requests.
 
 ## Open source
 
-PORTFORGE is released under the MIT License. See [LICENSE](LICENSE) and [CONTRIBUTING.md](CONTRIBUTING.md).
+MIT licensed. See [LICENSE](LICENSE) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Safety
 
-This is a deliberately vulnerable teaching service. Keep it on loopback, do not expose it to the internet or shared networks, and do not adapt the exercise to systems you do not own or have explicit permission to test. The project does not include public-network scanning, persistence, stealth, reverse shells, or credential collection.
-
-## Project status
-
-The initial implementation is under active development on `development/1.0.0`. Docker runtime behavior still needs to be exercised in a real Docker environment before a stable release is announced.
+This deliberately vulnerable service is for the isolated local lab only. Keep it bound to loopback; never expose it to the internet or shared networks. Do not test systems outside this project or without explicit authorization. The project does not include public-network scanning, stealth, persistence, reverse shells, or credential collection.
