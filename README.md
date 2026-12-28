@@ -52,8 +52,10 @@ Each API response emits one JSON event with a timestamp, HTTP method, route cate
 ## Single-port and isolation policy
 The only host publication is `127.0.0.1:8080 -> container:8080/tcp`. Startup rejects extra services, ports, public binds, host networking, privileged mode, and host volume mounts. The runtime verifier independently checks the running container's read-only root filesystem, dropped capabilities, no-new-privileges setting, absence of host mounts, and loopback-only port binding.
 
-## Community and updates
-Follow the Telegram channel for project announcements and updates: https://t.me/VulnForge_Official
+## Official Telegram channel
+Official channel: https://t.me/VulnForge_Official
+
+This is the only Telegram channel officially announced by the project owner. Any other channel not explicitly announced by the project owner is unofficial and may be fake. Please verify announcements through this official channel.
 
 ## Tests
 ```bash
