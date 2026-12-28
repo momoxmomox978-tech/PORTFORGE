@@ -31,7 +31,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
-        self.send_header("Allow", "GET")
+        if status == 405:
+            self.send_header("Allow", "GET")
         self.end_headers()
         try:
             self.wfile.write(body)
@@ -90,11 +91,27 @@ class Handler(BaseHTTPRequestHandler):
     def _method_not_allowed(self):
         self.send_json(405, {"error": "method not allowed", "allowed": ["GET"]})
 
+    def do_HEAD(self):
+        request_id = uuid4().hex
+        self.send_response(405)
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Request-ID", request_id)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+        self.send_header("Allow", "GET")
+        self.end_headers()
+        self._audit_response(405, request_id)
+
     do_POST = _method_not_allowed
     do_PUT = _method_not_allowed
     do_PATCH = _method_not_allowed
     do_DELETE = _method_not_allowed
     do_OPTIONS = _method_not_allowed
+    do_TRACE = _method_not_allowed
+    do_CONNECT = _method_not_allowed
 
     def _get_record(self, path, enforce_owner):
         raw_id = path.rsplit("/", 1)[1]
@@ -121,6 +138,12 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    host = "0.0.0.0"
-    port = int(os.environ.get("PORTFORGE_PORT", "8080"))
+    host = os.environ.get("PORTFORGE_HOST", "127.0.0.1")
+    raw_port = os.environ.get("PORTFORGE_PORT", "8080")
+    try:
+        port = int(raw_port)
+    except ValueError:
+        raise SystemExit("PORTFORGE_PORT must be an integer")
+    if not 1 <= port <= 65535:
+        raise SystemExit("PORTFORGE_PORT must be between 1 and 65535")
     ThreadingHTTPServer((host, port), Handler).serve_forever()
