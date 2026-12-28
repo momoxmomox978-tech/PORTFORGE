@@ -1,4 +1,4 @@
-FROM python:3.12-alpine
+FROM python:3.12.16-alpine3.25
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORTFORGE_PORT=8080
 WORKDIR /app
 COPY portforge/app.py /app/app.py
