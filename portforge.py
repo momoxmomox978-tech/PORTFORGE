@@ -27,11 +27,12 @@ def validate_compose_config(config):
     service = services["lab"]
     if service.get("privileged", False) or service.get("network_mode") == "host":
         raise ValueError("privileged mode and host networking are forbidden")
-    forbidden_namespaces = ("pid", "ipc", "uts", "userns_mode", "cgroupns")
-    if any(service.get(key) == "host" for key in forbidden_namespaces):
-        raise ValueError("host namespaces are forbidden")
-    if service.get("devices") or service.get("volumes"):
-        raise ValueError("devices and host volume mounts are forbidden")
+    forbidden_namespaces = ("pid", "ipc", "uts", "userns_mode", "cgroupns", "cgroup")
+    if any(str(service.get(key, "")).lower() == "host" for key in forbidden_namespaces):
+        raise ValueError("host namespaces and host cgroups are forbidden")
+    if (service.get("devices") or service.get("device_cgroup_rules")
+            or service.get("gpus") or service.get("volumes")):
+        raise ValueError("devices, device rules, GPUs, and host volume mounts are forbidden")
     ports = service.get("ports", [])
     if len(ports) != 1:
         raise ValueError("exactly one published port is required")
@@ -67,6 +68,11 @@ def validate_runtime_inspect(data):
         raise ValueError("runtime no-new-privileges is not enabled")
     if host.get("NetworkMode") == "host":
         raise ValueError("runtime host networking is forbidden")
+    namespace_fields = ("PidMode", "IpcMode", "UTSMode", "UsernsMode", "CgroupnsMode")
+    if any(str(host.get(key, "")).lower() == "host" for key in namespace_fields):
+        raise ValueError("runtime host namespaces and host cgroups are forbidden")
+    if host.get("Devices") or host.get("DeviceRequests"):
+        raise ValueError("runtime device passthrough and GPU requests are forbidden")
     if host.get("Binds"):
         raise ValueError("runtime host bind mounts are forbidden")
     user = str(data.get("Config", {}).get("User", "")).strip().lower()
