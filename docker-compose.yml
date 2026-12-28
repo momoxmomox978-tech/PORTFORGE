@@ -3,14 +3,27 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: portforge:1.0.4
-    container_name: portforge-lab
+    image: portforge:1.0.5
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - "-c"
+        - "import urllib.request; r=urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2); raise SystemExit(0 if r.status == 200 else 1)"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 2s
     environment:
+      PORTFORGE_HOST: "0.0.0.0"
       PORTFORGE_PORT: "8080"
       PORTFORGE_FLAG: "PF{intermediate_local_lab}"
     ports:
       - "127.0.0.1:8080:8080/tcp"
     restart: "no"
+    pids_limit: 128
+    mem_limit: 256m
+    cpus: 1.0
     read_only: true
     tmpfs:
       - /tmp

@@ -1,21 +1,37 @@
 # PORTFORGE — Intermediate Local Security Lab
 
-**Version:** v1.0.4 · **Official Telegram:** [VulnForge Official](https://t.me/VulnForge_Official)
+**Version:** v1.0.5 · **Official Telegram:** [VulnForge Official](https://t.me/VulnForge_Official)
 
 **One Port. One Target. One Flag.**
 
 PORTFORGE is an open-source Docker learning lab for practicing application security against a deliberately vulnerable toy API running locally. It is independent of VulnForge.
 
-> **Status:** Development build. CI validates Python behavior, Compose policy, and image build. A real Docker runtime smoke test is still required on a machine with Docker installed.
+> **⚠️ STATUS: UNDER TESTING — UNSTABLE DEVELOPMENT BUILD.** Version 1.0.5 is experimental and may contain bugs or incomplete behavior. It has not been declared stable or production-ready. Use only in the isolated local lab and expect changes.
+
+## What's new in 1.0.5
+- Adds a server-generated `X-Request-ID` response header to each JSON response.
+- Adds the same request correlation ID to the matching structured audit event, making local troubleshooting easier.
+- Keeps request IDs server-generated; caller-supplied identity and path data are not copied into audit events.
+- Updates the API version, container image tag, runtime health check, and regression tests.
+- Preserves the single loopback-only published port and existing container isolation policy.
+
+## What's included from 1.0.5
+- Response audit events are emitted even when a client disconnects during response-body delivery.
+- Unsupported HTTP methods return consistent JSON 405 responses with security headers and an explicit GET-only Allow header.
+- Runtime health verification checks the service identity and exact expected version.
+- Runtime verification requires a non-root container user and rejects unexpected mounts.
+- Runtime verification checks Docker's actual `HostConfig.PortBindings`.
+- Compose policy rejects host namespaces and device passthrough.
 
 ## Features
 - Exactly one published TCP port: `127.0.0.1:8080`.
 - Intermediate BOLA/IDOR challenge with vulnerable and defensive routes.
-- Health endpoint, version reporting, and runtime verifier for actual Docker port binding and isolation settings.
+- Health endpoint, version reporting, and runtime verifier for actual Docker isolation settings.
 - Non-root container, read-only root filesystem, dropped capabilities, no-new-privileges.
+- Container resource ceilings: 128 PIDs, 256 MiB memory, and 1 CPU.
+- Docker healthcheck plus CI runtime smoke test that verifies the live container configuration and local API health.
 - Defensive HTTP response headers and strict record-ID validation.
-- Structured privacy-conscious API event logs (route category, method, status, timestamp only).
-- Automated API, Compose-policy, and runtime-inspection regression tests.
+- Structured privacy-conscious API event logs with request correlation IDs.
 
 ## Requirements
 Python 3.10+ and Docker Engine/Desktop with Docker Compose plugin.
@@ -49,15 +65,15 @@ python portforge.py down
 The `X-Lab-User` header is a toy identity, not authentication. Never use it in production. Real applications must derive identity from a trusted authenticated session and enforce authorization for every object.
 
 ## Privacy-conscious event logs
-Each API response emits one JSON event with a timestamp, HTTP method, route category, and status code. Logs intentionally exclude client addresses, identity headers, raw paths, query strings, record IDs, and response bodies. These logs are for local learning and are not a production audit system.
+Each API response emits one JSON event with a timestamp, server-generated request ID, HTTP method, route category, and status code. Logs intentionally exclude client addresses, identity headers, raw paths, query strings, record IDs, and response bodies. These logs are for local learning and are not a production audit system.
 
 ## Single-port and isolation policy
-The only host publication is `127.0.0.1:8080 -> container:8080/tcp`. Startup rejects extra services, ports, public binds, host networking, privileged mode, and host volume mounts. The runtime verifier independently checks the running container's read-only root filesystem, dropped capabilities, no-new-privileges setting, absence of host mounts, and loopback-only port binding.
+The only host publication is `127.0.0.1:8080 -> container:8080/tcp`. Startup rejects extra services, ports, public binds, host networking, host namespaces, privileged mode, device passthrough, and host volume mounts. The runtime verifier independently checks the non-root user, read-only root filesystem, dropped capabilities, no-new-privileges setting, permitted tmpfs mount, and loopback-only port binding.
 
 ## Official Telegram channel
 Official channel: https://t.me/VulnForge_Official
 
-This is the only Telegram channel officially announced by the project owner. Any other channel not explicitly announced by the project owner is unofficial and may be fake. Please verify announcements through this official channel.
+This is the only Telegram channel officially announced by the project owner. Any other channel not explicitly announced by the project owner is unofficial. Verify announcements through this official channel.
 
 ## Tests
 ```bash

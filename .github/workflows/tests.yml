@@ -1,9 +1,9 @@
 name: PORTFORGE checks
 on:
   push:
-    branches: ["main", "development/1.0.4"]
+    branches: ["main", "development/1.0.4", "development/1.0.5", "development/1.0.6"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "development/1.0.4", "development/1.0.5"]
   workflow_dispatch:
 jobs:
   tests:
@@ -23,3 +23,9 @@ jobs:
           python -c "import json; from portforge import validate_compose_config; validate_compose_config(json.load(open('/tmp/compose.json')))"
       - name: Build container image
         run: docker compose build
+      - name: Docker runtime smoke test
+        run: |
+          set -e
+          docker compose up -d
+          trap 'docker compose down --remove-orphans' EXIT
+          python portforge.py verify

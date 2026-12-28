@@ -43,10 +43,16 @@ class APISecurityTests(unittest.TestCase):
         with response:
             return response.status, json.loads(response.read().decode("utf-8")), response.headers
 
-    def test_health_reports_version(self):
+    def test_health_reports_current_version(self):
         status, payload, _ = self.request_json("/health")
         self.assertEqual(status, 200)
-        self.assertEqual(payload["version"], "1.0.4")
+        self.assertEqual(payload["version"], APP.VERSION)
+
+    def test_root_metadata_reports_current_version(self):
+        status, payload, _ = self.request_json("/")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["version"], APP.VERSION)
+        self.assertEqual(payload["project"], "PORTFORGE")
 
     def test_security_headers_are_present(self):
         status, _, headers = self.request_json("/")
@@ -87,6 +93,49 @@ class APISecurityTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("positive integer", payload["error"])
 
+
+    def test_unsupported_methods_return_json_405(self):
+        for method in ("POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT"):
+            request = Request(self.base + "/secure/records/2", data=b"{}" if method in ("POST", "PUT", "PATCH") else None,
+                              method=method, headers={"Content-Type": "application/json"})
+            try:
+                response = urlopen(request, timeout=3)
+            except HTTPError as error:
+                response = error
+            with response:
+                payload = json.loads(response.read().decode("utf-8"))
+                self.assertEqual(response.status, 405, method)
+                self.assertEqual(payload["error"], "method not allowed", method)
+                self.assertEqual(response.headers["Allow"], "GET")
+                self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+
+    def test_head_returns_empty_405_with_security_headers(self):
+        request = Request(self.base + "/health", method="HEAD")
+        try:
+            response = urlopen(request, timeout=3)
+        except HTTPError as error:
+            response = error
+        with response:
+            self.assertEqual(response.status, 405)
+            self.assertEqual(response.read(), b"")
+            self.assertEqual(response.headers["Allow"], "GET")
+            self.assertTrue(response.headers["X-Request-ID"])
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+
+    def test_allow_header_only_appears_on_method_errors(self):
+        _, _, headers = self.request_json("/health")
+        self.assertNotIn("Allow", headers)
+        _, _, headers = self.request_json("/missing")
+        self.assertNotIn("Allow", headers)
+
+    def test_request_id_matches_audit_event(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            _, _, headers = self.request_json("/health")
+        event = json.loads(output.getvalue().strip().splitlines()[-1])
+        self.assertEqual(headers["X-Request-ID"], event["request_id"])
+
     def test_audit_log_is_structured_and_does_not_leak_identity(self):
         output = io.StringIO()
         with redirect_stdout(output):
@@ -97,7 +146,10 @@ class APISecurityTests(unittest.TestCase):
         self.assertEqual(event["status"], 403)
         self.assertNotIn("private-user", output.getvalue())
         self.assertNotIn("private=query", output.getvalue())
+        _, _, headers = self.request_json("/health")
+        self.assertTrue(headers["X-Request-ID"])
         self.assertNotIn('"id"', event)
+        self.assertTrue(event["request_id"])
 
 
 if __name__ == "__main__":
