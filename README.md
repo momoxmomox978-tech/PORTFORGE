@@ -10,6 +10,8 @@ PORTFORGE is an open-source Docker learning lab for practicing application secur
 
 ## What's new in 1.0.5
 - Response audit events are emitted even when a client disconnects during response-body delivery.
+- Unsupported HTTP methods return consistent JSON 405 responses with security headers and an explicit GET-only Allow header.
+- Runtime health verification checks the service identity and exact expected version, not only a generic OK status.
 - Runtime verification now requires a non-root container user.
 - Runtime verification rejects every mount except the expected `/tmp` tmpfs.
 - Runtime verification checks Docker's actual `HostConfig.PortBindings` as well as network port data.
