@@ -1,0 +1,75 @@
+import json
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from portforge.app import Handler
+
+
+class APISecurityTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base = "http://127.0.0.1:%s" % cls.server.server_port
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
+
+    def request_json(self, path, headers=None):
+        request = Request(self.base + path, headers=headers or {})
+        try:
+            response = urlopen(request, timeout=3)
+        except HTTPError as error:
+            response = error
+        with response:
+            return response.status, json.loads(response.read().decode("utf-8")), response.headers
+
+    def test_health_reports_version(self):
+        status, payload, _ = self.request_json("/health")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["version"], "1.0.3")
+
+    def test_security_headers_are_present(self):
+        status, _, headers = self.request_json("/")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(headers["X-Frame-Options"], "DENY")
+        self.assertEqual(headers["Referrer-Policy"], "no-referrer")
+        self.assertIn("default-src 'none'", headers["Content-Security-Policy"])
+        self.assertNotIn("Python/", headers.get("Server", ""))
+
+    def test_secure_route_denies_wrong_owner(self):
+        status, payload, _ = self.request_json("/secure/records/2", {"X-Lab-User": "trainee"})
+        self.assertEqual(status, 403)
+        self.assertEqual(payload["error"], "forbidden")
+
+    def test_secure_route_allows_owner(self):
+        status, payload, _ = self.request_json("/secure/records/2", {"X-Lab-User": "instructor"})
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["owner"], "instructor")
+
+    def test_vulnerable_route_remains_training_example(self):
+        status, payload, _ = self.request_json("/api/records/2")
+        self.assertEqual(status, 200)
+        self.assertIn("flag", payload)
+
+    def test_rejects_non_numeric_record_ids(self):
+        status, payload, _ = self.request_json("/secure/records/not-a-number")
+        self.assertEqual(status, 400)
+        self.assertIn("positive integer", payload["error"])
+
+    def test_rejects_unicode_digits(self):
+        status, payload, _ = self.request_json("/secure/records/٢")
+        self.assertEqual(status, 400)
+        self.assertIn("positive integer", payload["error"])
+
+
+if __name__ == "__main__":
+    unittest.main()
