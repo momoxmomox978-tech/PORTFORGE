@@ -82,7 +82,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _get_record(self, path, enforce_owner):
         raw_id = path.rsplit("/", 1)[1]
-        if not raw_id.isascii() or not raw_id.isdecimal():
+        # Bound the input before int() to avoid oversized-decimal conversion failures.
+        if len(raw_id) > 10 or not raw_id.isascii() or not raw_id.isdecimal():
             self.send_json(400, {"error": "record ID must be a positive integer"})
             return
         record_id = int(raw_id)
