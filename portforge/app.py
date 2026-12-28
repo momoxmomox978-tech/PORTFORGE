@@ -7,7 +7,7 @@ import os
 from urllib.parse import urlparse
 from uuid import uuid4
 
-VERSION = "1.0.6"
+VERSION = "1.0.5"
 FLAG = os.environ.get("PORTFORGE_FLAG", "PF{intermediate_local_lab}")
 RECORDS = {
     1: {"id": 1, "owner": "trainee", "note": "Welcome to the records exercise."},
@@ -16,7 +16,7 @@ RECORDS = {
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "PORTFORGE-Lab/1.0.6"
+    server_version = "PORTFORGE-Lab/1.0.5"
     sys_version = ""
 
     def send_json(self, status, payload):
