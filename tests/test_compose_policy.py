@@ -20,9 +20,10 @@ def runtime_inspect():
             "SecurityOpt": ["no-new-privileges:true"],
             "NetworkMode": "portforge_default",
             "Binds": [],
+            "Tmpfs": {"/tmp": ""},
             "PortBindings": {"8080/tcp": [{"HostIp": "127.0.0.1", "HostPort": "8080"}]}
         },
-        "Mounts": [{"Type": "tmpfs", "Source": "", "Destination": "/tmp"}],
+        "Mounts": [],
         "NetworkSettings": {
             "Ports": {"8080/tcp": [{"HostIp": "127.0.0.1", "HostPort": "8080"}]}
         }
@@ -134,7 +135,7 @@ class ComposePolicyTests(unittest.TestCase):
 
     def test_runtime_rejects_missing_tmpfs(self):
         data = runtime_inspect()
-        data["Mounts"] = []
+        data["HostConfig"]["Tmpfs"] = None
         with self.assertRaises(ValueError):
             validate_runtime_inspect(data)
 
@@ -170,7 +171,7 @@ class ComposePolicyTests(unittest.TestCase):
 
     def test_runtime_rejects_unexpected_tmpfs_destination(self):
         data = runtime_inspect()
-        data["Mounts"] = [{"Type": "tmpfs", "Source": "", "Destination": "/etc"}]
+        data["HostConfig"]["Tmpfs"] = {"/etc": ""}
         with self.assertRaises(ValueError):
             validate_runtime_inspect(data)
 
