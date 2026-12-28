@@ -21,11 +21,15 @@ def run(args, capture=False):
 
 
 def validate_compose_config(config):
+    if not isinstance(config, dict):
+        raise ValueError("Compose configuration must be a mapping")
     services = config.get("services", {})
-    if set(services) != {"lab"}:
+    if not isinstance(services, dict) or set(services) != {"lab"}:
         raise ValueError("exactly one service named 'lab' is required")
     service = services["lab"]
-    if service.get("privileged", False) or service.get("network_mode") == "host":
+    if not isinstance(service, dict):
+        raise ValueError("lab service configuration must be a mapping")
+    if service.get("privileged", False) or str(service.get("network_mode", "")).lower() == "host":
         raise ValueError("privileged mode and host networking are forbidden")
     forbidden_namespaces = ("pid", "ipc", "uts", "userns_mode", "cgroupns", "cgroup")
     if any(str(service.get(key, "")).lower() == "host" for key in forbidden_namespaces):
@@ -34,19 +38,23 @@ def validate_compose_config(config):
             or service.get("gpus") or service.get("volumes")):
         raise ValueError("devices, device rules, GPUs, and host volume mounts are forbidden")
     ports = service.get("ports", [])
-    if len(ports) != 1:
-        raise ValueError("exactly one published port is required")
+    if not isinstance(ports, list) or len(ports) != 1 or not isinstance(ports[0], dict):
+        raise ValueError("exactly one valid published port mapping is required")
     item = ports[0]
     if (str(item.get("published")) != EXPECTED_PORT
             or str(item.get("target")) != EXPECTED_PORT
             or item.get("host_ip") != EXPECTED_HOST
-            or item.get("protocol", "tcp") != "tcp"):
+            or str(item.get("protocol", "tcp")).lower() != "tcp"):
         raise ValueError("expected TCP 127.0.0.1:8080 -> container:8080")
     if service.get("pids_limit") != 128:
         raise ValueError("container PID limit must be 128")
     if str(service.get("mem_limit", "")).lower() not in {"256m", "268435456"}:
         raise ValueError("container memory limit must be 256 MiB")
-    if float(service.get("cpus", 0)) != 1.0:
+    try:
+        cpu_limit = float(service.get("cpus", 0))
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("container CPU limit must be a valid number") from exc
+    if cpu_limit != 1.0:
         raise ValueError("container CPU limit must be 1.0")
     if service.get("read_only") is not True:
         raise ValueError("container root filesystem must be read-only")
