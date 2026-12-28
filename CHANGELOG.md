@@ -1,0 +1,40 @@
+# PORTFORGE version history
+
+This file is the project's version-by-version change log. New entries are added as changes are verified and committed.
+
+> **Current development status:** v1.0.6 is an experimental, unstable development build. A successful CI run does not by itself mean that the Docker runtime has been tested or that this version is stable.
+
+## v1.0.6 — Under testing
+
+**Status:** Experimental / unstable — not a stable release.
+
+- Add server-generated `X-Request-ID` response headers and correlate them with structured API audit events.
+- Return consistent JSON `405 Method Not Allowed` responses for unsupported methods.
+- Keep the `Allow: GET` header limited to method-not-allowed responses.
+- Return a bodyless `HEAD` response while retaining security headers and request correlation.
+- Require exactly one `/tmp` tmpfs mount in Compose policy and runtime inspection.
+- Extend regression tests for HTTP methods, request IDs, tmpfs policy, and runtime isolation.
+- Keep the lab bound to the single loopback-only published port `127.0.0.1:8080`.
+
+**Verification:** GitHub Actions run [#52384106112](https://github.com/momoxmomox978-tech/PORTFORGE/actions/runs/52384106112) passed compilation, unit tests, Compose policy validation, and Docker image build for commit `dea9fca64e860990b13fe18673b4627b3e0bf75b`. A live Docker runtime verification has not yet been confirmed; therefore v1.0.6 is not declared stable.
+
+## v1.0.5
+
+- Strengthen runtime verification of the non-root container user, unexpected mounts, and Docker port bindings.
+- Improve health verification by checking the service identity and exact expected version.
+- Improve handling and auditing of unsupported HTTP methods.
+- Expand Compose policy checks for host namespaces and device passthrough.
+
+## v1.0.0–v1.0.4
+
+Earlier development versions. Their detailed, verified per-version change notes have not yet been reconstructed in this file. Consult the repository's [tags](https://github.com/momoxmomox978-tech/PORTFORGE/tags), [commit history](https://github.com/momoxmomox978-tech/PORTFORGE/commits/main), and [GitHub Releases](https://github.com/momoxmomox978-tech/PORTFORGE/releases) for available historical records.
+
+---
+
+## Where to follow versions
+
+- [GitHub Releases](https://github.com/momoxmomox978-tech/PORTFORGE/releases) — published release announcements and downloadable source archives.
+- [Git tags](https://github.com/momoxmomox978-tech/PORTFORGE/tags) — version tags.
+- [Commit history](https://github.com/momoxmomox978-tech/PORTFORGE/commits) — development changes.
+- [GitHub Actions](https://github.com/momoxmomox978-tech/PORTFORGE/actions) — automated build and test results.
+- [Official Telegram announcements](https://t.me/VulnForge_Official) — project announcements. This is the Telegram channel announced by the project owner.
