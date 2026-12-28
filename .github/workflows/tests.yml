@@ -1,7 +1,7 @@
 name: PORTFORGE checks
 on:
   push:
-    branches: ["main", "development/1.0.3"]
+    branches: ["main", "development/1.0.4"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
