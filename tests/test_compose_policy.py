@@ -5,7 +5,7 @@ from portforge import validate_compose_config, validate_runtime_inspect
 def config():
     return {"services": {"lab": {
         "ports": [{"published": "8080", "target": 8080, "host_ip": "127.0.0.1", "protocol": "tcp"}],
-        "read_only": True, "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"]
+        "read_only": True, "tmpfs": ["/tmp"], "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"]
     }}}
 
 
@@ -20,6 +20,7 @@ def runtime_inspect():
             "SecurityOpt": ["no-new-privileges:true"],
             "NetworkMode": "portforge_default",
             "Binds": [],
+            "Tmpfs": {"/tmp": ""},
             "PortBindings": {"8080/tcp": [{"HostIp": "127.0.0.1", "HostPort": "8080"}]}
         },
         "Mounts": [{"Type": "tmpfs", "Source": "", "Destination": "/tmp"}],
@@ -146,6 +147,26 @@ class ComposePolicyTests(unittest.TestCase):
 
     def test_runtime_allows_declared_tmpfs_mount(self):
         self.assertTrue(validate_runtime_inspect(runtime_inspect()))
+
+    def test_compose_requires_tmpfs(self):
+        cfg = config()
+        cfg["services"]["lab"]["tmpfs"] = []
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_runtime_rejects_missing_tmpfs(self):
+        data = runtime_inspect()
+        data["Mounts"] = []
+        data["HostConfig"]["Tmpfs"] = {}
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_extra_tmpfs(self):
+        data = runtime_inspect()
+        data["Mounts"].append({"Type": "tmpfs", "Source": "", "Destination": "/var/tmp"})
+        data["HostConfig"]["Tmpfs"]["/var/tmp"] = ""
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
 
 
 if __name__ == "__main__":
