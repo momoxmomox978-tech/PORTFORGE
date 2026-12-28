@@ -94,20 +94,34 @@ class APISecurityTests(unittest.TestCase):
         self.assertIn("positive integer", payload["error"])
 
 
-    def test_unsupported_post_returns_json_405_with_security_headers(self):
-        request = Request(self.base + "/secure/records/2", data=b"{}", method="POST",
-                          headers={"Content-Type": "application/json"})
-        try:
-            response = urlopen(request, timeout=3)
-        except HTTPError as error:
-            response = error
-        with response:
-            payload = json.loads(response.read().decode("utf-8"))
-            self.assertEqual(response.status, 405)
-            self.assertEqual(payload["error"], "method not allowed")
-            self.assertEqual(response.headers["Allow"], "GET")
-            self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
-            self.assertEqual(response.headers["Cache-Control"], "no-store")
+    def test_unsupported_methods_return_json_405(self):
+        for method in ("HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT"):
+            request = Request(self.base + "/secure/records/2", data=b"{}" if method in ("POST", "PUT", "PATCH") else None,
+                              method=method, headers={"Content-Type": "application/json"})
+            try:
+                response = urlopen(request, timeout=3)
+            except HTTPError as error:
+                response = error
+            with response:
+                payload = json.loads(response.read().decode("utf-8"))
+                self.assertEqual(response.status, 405, method)
+                self.assertEqual(payload["error"], "method not allowed", method)
+                self.assertEqual(response.headers["Allow"], "GET")
+                self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+
+    def test_allow_header_only_appears_on_method_errors(self):
+        _, _, headers = self.request_json("/health")
+        self.assertNotIn("Allow", headers)
+        _, _, headers = self.request_json("/missing")
+        self.assertNotIn("Allow", headers)
+
+    def test_request_id_matches_audit_event(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            _, _, headers = self.request_json("/health")
+        event = json.loads(output.getvalue().strip().splitlines()[-1])
+        self.assertEqual(headers["X-Request-ID"], event["request_id"])
 
     def test_audit_log_is_structured_and_does_not_leak_identity(self):
         output = io.StringIO()
