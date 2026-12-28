@@ -20,7 +20,7 @@ class Handler(BaseHTTPRequestHandler):
     sys_version = ""
 
     def send_json(self, status, payload):
-        body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+        body = json.dumps(payload).encode("utf-8")
         request_id = uuid4().hex
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -91,7 +91,20 @@ class Handler(BaseHTTPRequestHandler):
     def _method_not_allowed(self):
         self.send_json(405, {"error": "method not allowed", "allowed": ["GET"]})
 
-    do_HEAD = _method_not_allowed
+    def do_HEAD(self):
+        request_id = uuid4().hex
+        self.send_response(405)
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Request-ID", request_id)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+        self.send_header("Allow", "GET")
+        self.end_headers()
+        self._audit_response(405, request_id)
+
     do_POST = _method_not_allowed
     do_PUT = _method_not_allowed
     do_PATCH = _method_not_allowed
