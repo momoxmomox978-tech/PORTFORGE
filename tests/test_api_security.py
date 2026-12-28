@@ -5,6 +5,7 @@ import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +29,7 @@ class APISecurityTests(unittest.TestCase):
         cls.thread.join(timeout=2)
 
     def request_json(self, path, headers=None):
-        request = Request(self.base + path, headers=headers or {})
+        request = Request(self.base + quote(path, safe="/"), headers=headers or {})
         try:
             response = urlopen(request, timeout=3)
         except HTTPError as error:
