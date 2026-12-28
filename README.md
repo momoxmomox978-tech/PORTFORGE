@@ -1,5 +1,7 @@
 # PORTFORGE 1.0.0 — Intermediate Local Lab
 
+**Official Telegram:** [VulnForge Official](https://t.me/VulnForge_Official) — the only channel officially announced by the project owner. Other unannounced channels are unofficial; verify announcements here.
+
 **One Port. One Target. One Flag.**
 
 PORTFORGE is a standalone, open-source cybersecurity training project. It is separate from VulnForge and is designed for intermediate learners using a deliberately flawed toy API inside a local Docker container.
