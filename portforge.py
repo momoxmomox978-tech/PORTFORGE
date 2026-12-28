@@ -158,6 +158,10 @@ def verify_runtime():
 
 
 def check_health(retries=30, delay=0.5):
+    if isinstance(retries, bool) or not isinstance(retries, int) or retries < 1:
+        raise ValueError("health-check retries must be a positive integer")
+    if isinstance(delay, bool) or not isinstance(delay, (int, float)) or delay < 0:
+        raise ValueError("health-check delay must be a non-negative number")
     last_error = None
     for attempt in range(retries):
         try:
