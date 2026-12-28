@@ -1,12 +1,16 @@
 # PORTFORGE — Intermediate Local Security Lab
 
-**Version:** v1.0.6 · **Official Telegram:** [VulnForge Official](https://t.me/VulnForge_Official)
+**Current version:** v1.0.6 (experimental) · **[Version history](CHANGELOG.md)** · **[GitHub Releases](https://github.com/momoxmomox978-tech/PORTFORGE/releases)** · **[Git tags](https://github.com/momoxmomox978-tech/PORTFORGE/tags)** · **[Official Telegram](https://t.me/VulnForge_Official)**
 
 **One Port. One Target. One Flag.**
 
 PORTFORGE is an open-source Docker learning lab for practicing application security against a deliberately vulnerable toy API running locally. It is independent of VulnForge.
 
 > **⚠️ STATUS: UNDER TESTING — UNSTABLE DEVELOPMENT BUILD.** Version 1.0.6 is experimental and may contain bugs or incomplete behavior. It has not been declared stable or production-ready. Use only in the isolated local lab and expect changes.
+
+## Version updates and announcements
+
+Follow the [CHANGELOG](CHANGELOG.md) for the version-by-version history. Published releases and their source archives are listed on [GitHub Releases](https://github.com/momoxmomox978-tech/PORTFORGE/releases); version tags are listed separately under [GitHub Tags](https://github.com/momoxmomox978-tech/PORTFORGE/tags). Development commits and automated checks are available through [commit history](https://github.com/momoxmomox978-tech/PORTFORGE/commits) and [GitHub Actions](https://github.com/momoxmomox978-tech/PORTFORGE/actions).
 
 ## What's new in 1.0.6
 - Adds a server-generated `X-Request-ID` response header to each JSON response and correlates it with the matching audit event.
