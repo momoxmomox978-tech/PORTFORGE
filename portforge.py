@@ -40,6 +40,9 @@ def validate_compose_config(config):
             or item.get("host_ip") != EXPECTED_HOST
             or item.get("protocol", "tcp") != "tcp"):
         raise ValueError("expected TCP 127.0.0.1:8080 -> container:8080")
+    tmpfs = service.get("tmpfs", [])
+    if tmpfs != ["/tmp"]:
+        raise ValueError("exactly one /tmp tmpfs mount is required")
     if service.get("read_only") is not True:
         raise ValueError("container root filesystem must be read-only")
     if "ALL" not in service.get("cap_drop", []):
@@ -64,15 +67,20 @@ def validate_runtime_inspect(data):
         raise ValueError("runtime no-new-privileges is not enabled")
     if host.get("NetworkMode") == "host":
         raise ValueError("runtime host networking is forbidden")
+    forbidden_host_modes = ("PidMode", "IpcMode", "UTSMode", "UsernsMode", "CgroupnsMode")
+    if any(host.get(key) == "host" for key in forbidden_host_modes):
+        raise ValueError("runtime host namespaces are forbidden")
+    if host.get("Devices"):
+        raise ValueError("runtime device passthrough is forbidden")
     if host.get("Binds"):
         raise ValueError("runtime host bind mounts are forbidden")
     user = str(data.get("Config", {}).get("User", "")).strip().lower()
     if not user or user in {"root", "0", "0:0", "root:root"}:
         raise ValueError("container must run as a non-root user")
     mounts = data.get("Mounts", [])
-    if any(mount.get("Type") != "tmpfs" or mount.get("Destination") != "/tmp"
-           for mount in mounts):
-        raise ValueError("only the declared /tmp tmpfs mount is allowed")
+    if (len(mounts) != 1 or mounts[0].get("Type") != "tmpfs"
+            or mounts[0].get("Destination") != "/tmp"):
+        raise ValueError("exactly the declared /tmp tmpfs mount is required")
 
     ports = data.get("NetworkSettings", {}).get("Ports", {})
     bindings = ports.get("8080/tcp", [])
