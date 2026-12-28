@@ -4,15 +4,15 @@
 
 PORTFORGE is an open-source Docker learning lab for practicing application security against a deliberately vulnerable toy API running locally. It is independent of VulnForge.
 
-> **Status:** Development build. CI validates Python behavior and Compose policy. A real Docker runtime smoke test is still required on a machine with Docker installed.
+> **Status:** Development build. CI validates Python behavior, Compose policy, and image build. A real Docker runtime smoke test is still required on a machine with Docker installed.
 
 ## Features
 - Exactly one published TCP port: `127.0.0.1:8080`.
 - Intermediate BOLA/IDOR challenge with vulnerable and defensive routes.
-- Health endpoint and runtime verifier for the actual Docker port binding.
+- Health endpoint, version reporting, and runtime verifier for the actual Docker port binding.
 - Non-root container, read-only root filesystem, dropped capabilities, no-new-privileges.
+- Defensive HTTP response headers and strict record-ID validation.
 - Automated API and Compose-policy tests.
-- MIT open-source license.
 
 ## Requirements
 Python 3.10+ and Docker Engine/Desktop with Docker Compose plugin.
@@ -40,7 +40,8 @@ python portforge.py down    # Stop and remove container
 ## Challenge: broken object-level authorization
 - `/api/records/<id>` is the intentionally vulnerable teaching route.
 - `/secure/records/<id>` demonstrates a per-record ownership check.
-- `/health` reports local service status.
+- `/health` reports local service status and version.
+- `/` returns lab metadata and the current version.
 
 The `X-Lab-User` header is a toy identity, not authentication. Never use it in production. Real applications must derive identity from a trusted authenticated session and enforce authorization for every object.
 
