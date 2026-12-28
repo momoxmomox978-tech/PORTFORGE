@@ -177,6 +177,33 @@ class ComposePolicyTests(unittest.TestCase):
     def test_runtime_allows_declared_tmpfs_mount(self):
         self.assertTrue(validate_runtime_inspect(runtime_inspect()))
 
+    def test_runtime_allows_docker_managed_read_only_metadata_mounts(self):
+        data = runtime_inspect()
+        data["Mounts"].extend([
+            {"Type": "bind", "Source": "/docker/hosts", "Destination": "/etc/hosts", "RW": False},
+            {"Type": "bind", "Source": "/docker/hostname", "Destination": "/etc/hostname", "RW": False},
+            {"Type": "bind", "Source": "/docker/resolv.conf", "Destination": "/etc/resolv.conf", "RW": False},
+        ])
+        self.assertTrue(validate_runtime_inspect(data))
+
+    def test_runtime_rejects_writable_docker_metadata_mount(self):
+        data = runtime_inspect()
+        data["Mounts"].append({
+            "Type": "bind", "Source": "/docker/hosts",
+            "Destination": "/etc/hosts", "RW": True
+        })
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_unexpected_read_only_host_mount(self):
+        data = runtime_inspect()
+        data["Mounts"].append({
+            "Type": "bind", "Source": "/host/data",
+            "Destination": "/mnt/data", "RW": False
+        })
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
 
 if __name__ == "__main__":
     unittest.main()
