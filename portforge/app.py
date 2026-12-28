@@ -5,8 +5,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from urllib.parse import urlparse
+from uuid import uuid4
 
-VERSION = "1.0.5"
+VERSION = "1.0.6"
 FLAG = os.environ.get("PORTFORGE_FLAG", "PF{intermediate_local_lab}")
 RECORDS = {
     1: {"id": 1, "owner": "trainee", "note": "Welcome to the records exercise."},
@@ -15,15 +16,17 @@ RECORDS = {
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "PORTFORGE-Lab/1.0.5"
+    server_version = "PORTFORGE-Lab/1.0.6"
     sys_version = ""
 
     def send_json(self, status, payload):
         body = json.dumps(payload).encode("utf-8")
+        request_id = uuid4().hex
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Request-ID", request_id)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -33,9 +36,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.wfile.write(body)
         finally:
-            self._audit_response(status)
+            self._audit_response(status, request_id)
 
-    def _audit_response(self, status):
+    def _audit_response(self, status, request_id):
         path = urlparse(self.path).path
         if path == "/health":
             route = "health"
@@ -50,6 +53,7 @@ class Handler(BaseHTTPRequestHandler):
         event = {
             "event": "api_response",
             "timestamp": datetime.now(timezone.utc).isoformat(),
+            "request_id": request_id,
             "method": self.command,
             "route": route,
             "status": status,

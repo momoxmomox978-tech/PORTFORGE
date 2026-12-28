@@ -46,12 +46,12 @@ class APISecurityTests(unittest.TestCase):
     def test_health_reports_current_version(self):
         status, payload, _ = self.request_json("/health")
         self.assertEqual(status, 200)
-        self.assertEqual(payload["version"], "1.0.5")
+        self.assertEqual(payload["version"], "1.0.6")
 
     def test_root_metadata_reports_current_version(self):
         status, payload, _ = self.request_json("/")
         self.assertEqual(status, 200)
-        self.assertEqual(payload["version"], "1.0.5")
+        self.assertEqual(payload["version"], "1.0.6")
         self.assertEqual(payload["project"], "PORTFORGE")
 
     def test_security_headers_are_present(self):
@@ -119,7 +119,10 @@ class APISecurityTests(unittest.TestCase):
         self.assertEqual(event["status"], 403)
         self.assertNotIn("private-user", output.getvalue())
         self.assertNotIn("private=query", output.getvalue())
+        _, _, headers = self.request_json("/health")
+        self.assertTrue(headers["X-Request-ID"])
         self.assertNotIn('"id"', event)
+        self.assertTrue(event["request_id"])
 
 
 if __name__ == "__main__":
