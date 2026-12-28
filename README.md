@@ -1,82 +1,57 @@
-# PORTFORGE 1.0.1-dev — Intermediate Local Lab
+# PORTFORGE — Intermediate Local Security Lab
 
 **One Port. One Target. One Flag.**
 
-PORTFORGE is a standalone, open-source cybersecurity learning project. It is separate from VulnForge and demonstrates broken object-level authorization in a deliberately small API running inside a local Docker container.
+PORTFORGE is an open-source Docker learning lab for practicing application security against a deliberately vulnerable toy API running locally. It is independent of VulnForge.
 
-> **Status:** Development build. The source-level API tests run in CI. Run the Docker lab locally to verify container behavior before treating any build as a stable release.
+> **Status:** Development build. CI validates Python behavior and Compose policy. A real Docker runtime smoke test is still required on a machine with Docker installed.
 
-## What's included
-
+## Features
 - Exactly one published TCP port: `127.0.0.1:8080`.
-- One local Docker service, running as a non-root user.
-- A deliberately vulnerable records route for the lesson.
-- A paired defensive route demonstrating per-record ownership checks.
-- A health endpoint and a Docker lifecycle helper.
-- Automated API behavior and source-policy tests.
-- MIT license, contribution guide, and security policy.
+- Intermediate BOLA/IDOR challenge with vulnerable and defensive routes.
+- Health endpoint and runtime verifier for the actual Docker port binding.
+- Non-root container, read-only root filesystem, dropped capabilities, no-new-privileges.
+- Automated API and Compose-policy tests.
+- MIT open-source license.
 
 ## Requirements
+Python 3.10+ and Docker Engine/Desktop with Docker Compose plugin.
 
-- Python 3.10+
-- Docker Engine or Docker Desktop with Docker Compose plugin
-
-## Install and run
-
+## Start
 ```bash
 git clone https://github.com/momoxmomox978-tech/PORTFORGE.git
 cd PORTFORGE
 python portforge.py check
 python portforge.py up
 ```
+Open `http://127.0.0.1:8080`. The `up` command checks the Compose policy, starts the lab, verifies the actual Docker port binding, and checks local health.
 
-Open `http://127.0.0.1:8080`. The root page describes the exercise. The only authorized target is this local container.
-
-Useful commands:
-
+## Commands
 ```bash
-python portforge.py status
-python portforge.py logs
-python portforge.py down
+python portforge.py check   # Validate configuration
+python portforge.py up      # Build, start, verify port and health
+python portforge.py verify  # Verify running container and health
+python portforge.py health  # Check local service
+python portforge.py status  # Show container status
+python portforge.py logs    # Show recent logs
+python portforge.py down    # Stop and remove container
 ```
 
-## Learning objective
+## Challenge: broken object-level authorization
+- `/api/records/<id>` is the intentionally vulnerable teaching route.
+- `/secure/records/<id>` demonstrates a per-record ownership check.
+- `/health` reports local service status.
 
-The challenge demonstrates broken object-level authorization (BOLA/IDOR) in a toy records API:
+The `X-Lab-User` header is a toy identity, not authentication. Never use it in production. Real applications must derive identity from a trusted authenticated session and enforce authorization for every object.
 
-- `/api/records/<id>` is intentionally vulnerable so learners can observe why an object identifier is not proof of permission.
-- `/secure/records/<id>` is the defensive comparison. It checks the training owner identity for each requested record and returns `403` when the owner does not match.
-- `/health` reports whether the local service is responding.
-
-The `X-Lab-User` header is a teaching identity only, not real authentication. Do not reuse this toy pattern in production. Real applications must derive identity from a trusted authenticated session and enforce authorization server-side for every object.
-
-The flag is a local training token, not a credential.
-
-## Single-port policy
-
-The Compose configuration publishes exactly:
-
-```text
-127.0.0.1:8080 -> container:8080/tcp
-```
-
-Before startup, `portforge.py check` inspects the rendered Compose configuration and refuses to start if the service or port policy differs. The tool does not scan other hosts, search other ports, or choose a different port automatically.
+## Single-port and isolation policy
+The only host publication is `127.0.0.1:8080 -> container:8080/tcp`. Startup rejects extra services, ports, public binds, host networking, privileged mode, and host volume mounts. The container uses a read-only root filesystem, drops all Linux capabilities, and enables no-new-privileges.
 
 ## Tests
-
-Run source and API tests without Docker:
-
 ```bash
 python -m compileall -q portforge.py portforge tests
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs these checks on pushes and pull requests.
-
-## Open source
-
-MIT licensed. See [LICENSE](LICENSE) and [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Safety
-
-This deliberately vulnerable service is for the isolated local lab only. Keep it bound to loopback; never expose it to the internet or shared networks. Do not test systems outside this project or without explicit authorization. The project does not include public-network scanning, stealth, persistence, reverse shells, or credential collection.
+## Open source and safety
+MIT licensed. See [LICENSE](LICENSE), [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md). Use this deliberately vulnerable lab only on your own machine. Never expose it to the internet or shared networks.

@@ -1,46 +1,89 @@
 #!/usr/bin/env python3
-"""Safe lifecycle helper for the single-port PORTFORGE Docker lab."""
+"""PORTFORGE single-port Docker lab lifecycle and runtime verifier."""
 import json
 import subprocess
 import sys
 from pathlib import Path
+from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent
 COMPOSE = ROOT / "docker-compose.yml"
 EXPECTED_HOST = "127.0.0.1"
 EXPECTED_PORT = "8080"
+BASE_URL = "http://127.0.0.1:8080"
 
 
 def run(args, capture=False):
-    return subprocess.run(
-        args, cwd=ROOT, check=True, text=True,
-        stdout=subprocess.PIPE if capture else None
-    )
+    return subprocess.run(args, cwd=ROOT, check=True, text=True,
+                          stdout=subprocess.PIPE if capture else None)
+
+
+def validate_compose_config(config):
+    services = config.get("services", {})
+    if set(services) != {"lab"}:
+        raise ValueError("exactly one service named 'lab' is required")
+    service = services["lab"]
+    if service.get("privileged", False) or service.get("network_mode") == "host":
+        raise ValueError("privileged mode and host networking are forbidden")
+    if service.get("volumes"):
+        raise ValueError("host volume mounts are forbidden")
+    ports = service.get("ports", [])
+    if len(ports) != 1:
+        raise ValueError("exactly one published port is required")
+    item = ports[0]
+    if (str(item.get("published")) != EXPECTED_PORT
+            or str(item.get("target")) != EXPECTED_PORT
+            or item.get("host_ip") != EXPECTED_HOST
+            or item.get("protocol", "tcp") != "tcp"):
+        raise ValueError("expected TCP 127.0.0.1:8080 -> container:8080")
+    if service.get("read_only") is not True:
+        raise ValueError("container root filesystem must be read-only")
+    if "ALL" not in service.get("cap_drop", []):
+        raise ValueError("all Linux capabilities must be dropped")
+    if "no-new-privileges:true" not in service.get("security_opt", []):
+        raise ValueError("no-new-privileges must be enabled")
+    return True
 
 
 def validate_compose():
-    result = run(
-        ["docker", "compose", "-f", str(COMPOSE), "config", "--format", "json"],
-        capture=True
-    )
-    config = json.loads(result.stdout)
-    services = config.get("services", {})
-    if set(services) != {"lab"}:
-        raise SystemExit("Policy check failed: exactly one lab service is required.")
-    ports = services["lab"].get("ports", [])
-    if len(ports) != 1:
-        raise SystemExit("Policy check failed: exactly one published port is required.")
-    item = ports[0]
-    if (
-        str(item.get("published")) != EXPECTED_PORT
-        or str(item.get("target")) != EXPECTED_PORT
-        or item.get("host_ip") != EXPECTED_HOST
-        or item.get("protocol", "tcp") != "tcp"
-    ):
-        raise SystemExit("Policy check failed: expected TCP 127.0.0.1:8080 -> 8080.")
-    if services["lab"].get("network_mode") == "host":
-        raise SystemExit("Policy check failed: host networking is forbidden.")
-    print("Policy OK: one TCP port, bound only to 127.0.0.1.")
+    result = run(["docker", "compose", "-f", str(COMPOSE),
+                  "config", "--format", "json"], capture=True)
+    try:
+        validate_compose_config(json.loads(result.stdout))
+    except (ValueError, json.JSONDecodeError) as exc:
+        raise SystemExit(f"Policy check failed: {exc}") from exc
+    print("Policy OK: one loopback TCP port; hardened container settings verified.")
+
+
+def verify_runtime():
+    result = run(["docker", "compose", "-f", str(COMPOSE), "ps", "--format", "json"],
+                 capture=True)
+    rows = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+    if len(rows) != 1 or rows[0].get("State", "").lower() != "running":
+        raise SystemExit("Runtime check failed: expected exactly one running lab container.")
+    container_id = rows[0].get("ID")
+    if not container_id:
+        raise SystemExit("Runtime check failed: Docker did not return a container ID.")
+    inspected = run(["docker", "inspect", container_id], capture=True)
+    data = json.loads(inspected.stdout)[0]
+    bindings = data.get("NetworkSettings", {}).get("Ports", {}).get("8080/tcp", [])
+    if len(bindings) != 1:
+        raise SystemExit("Runtime check failed: expected exactly one published TCP binding.")
+    binding = bindings[0]
+    if binding.get("HostIp") != EXPECTED_HOST or binding.get("HostPort") != EXPECTED_PORT:
+        raise SystemExit("Runtime check failed: published port is not loopback-only on 8080.")
+    print("Runtime OK: one running container and one loopback-only published port.")
+
+
+def check_health():
+    try:
+        with urlopen(BASE_URL + "/health", timeout=3) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+            if response.status != 200 or payload.get("status") != "ok":
+                raise RuntimeError("unexpected health response")
+    except Exception as exc:
+        raise SystemExit(f"Health check failed: {exc}") from exc
+    print("Health OK: local PORTFORGE service is responding.")
 
 
 def main():
@@ -51,7 +94,13 @@ def main():
         elif command == "up":
             validate_compose()
             run(["docker", "compose", "-f", str(COMPOSE), "up", "--build", "-d"])
-            print("Lab started at http://127.0.0.1:8080")
+            verify_runtime()
+            check_health()
+        elif command == "verify":
+            verify_runtime()
+            check_health()
+        elif command == "health":
+            check_health()
         elif command == "status":
             run(["docker", "compose", "-f", str(COMPOSE), "ps"])
         elif command == "logs":
@@ -59,13 +108,13 @@ def main():
         elif command == "down":
             run(["docker", "compose", "-f", str(COMPOSE), "down", "--remove-orphans"])
         else:
-            print("Usage: python portforge.py {check|up|status|logs|down}")
+            print("Usage: python portforge.py {check|up|verify|health|status|logs|down}")
     except FileNotFoundError:
-        raise SystemExit("Docker CLI not found. Install Docker Desktop/Engine and Compose.")
+        raise SystemExit("Docker CLI not found. Install Docker Engine/Desktop and Compose.")
     except subprocess.CalledProcessError as exc:
         raise SystemExit(f"Docker command failed with exit code {exc.returncode}.") from exc
     except json.JSONDecodeError as exc:
-        raise SystemExit("Docker Compose returned invalid configuration JSON.") from exc
+        raise SystemExit("Docker returned invalid JSON.") from exc
 
 
 if __name__ == "__main__":

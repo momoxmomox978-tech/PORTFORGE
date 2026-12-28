@@ -1,7 +1,7 @@
 name: PORTFORGE checks
 on:
   push:
-    branches: ["main", "development/1.0.1"]
+    branches: ["main", "development/1.0.2"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
@@ -17,3 +17,9 @@ jobs:
         run: python -m compileall -q portforge.py portforge tests
       - name: Run tests
         run: python -m unittest discover -s tests -v
+      - name: Validate Compose policy
+        run: |
+          docker compose config --format json > /tmp/compose.json
+          python -c "import json; from portforge import validate_compose_config; validate_compose_config(json.load(open('/tmp/compose.json')))"
+      - name: Build container image
+        run: docker compose build
