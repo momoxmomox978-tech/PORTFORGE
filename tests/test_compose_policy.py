@@ -5,7 +5,8 @@ from portforge import validate_compose_config, validate_runtime_inspect
 def config():
     return {"services": {"lab": {
         "ports": [{"published": "8080", "target": 8080, "host_ip": "127.0.0.1", "protocol": "tcp"}],
-        "read_only": True, "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"]
+        "read_only": True, "tmpfs": ["/tmp"], "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"],
+        "pids_limit": 128, "mem_limit": "256m", "cpus": 1.0
     }}}
 
 
@@ -16,10 +17,14 @@ def runtime_inspect():
         "HostConfig": {
             "Privileged": False,
             "ReadonlyRootfs": True,
+            "PidsLimit": 128,
+            "Memory": 268435456,
+            "NanoCpus": 1000000000,
             "CapDrop": ["ALL"],
             "SecurityOpt": ["no-new-privileges:true"],
             "NetworkMode": "portforge_default",
             "Binds": [],
+            "Tmpfs": {"/tmp": ""},
             "PortBindings": {"8080/tcp": [{"HostIp": "127.0.0.1", "HostPort": "8080"}]}
         },
         "Mounts": [{"Type": "tmpfs", "Source": "", "Destination": "/tmp"}],
@@ -57,6 +62,42 @@ class ComposePolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_compose_config(cfg)
 
+    def test_rejects_host_ipc_namespace(self):
+        cfg = config()
+        cfg["services"]["lab"]["ipc"] = "host"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_host_uts_namespace(self):
+        cfg = config()
+        cfg["services"]["lab"]["uts"] = "host"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_host_user_namespace(self):
+        cfg = config()
+        cfg["services"]["lab"]["userns_mode"] = "host"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_host_cgroup_namespace(self):
+        cfg = config()
+        cfg["services"]["lab"]["cgroupns"] = "host"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_device_cgroup_rules(self):
+        cfg = config()
+        cfg["services"]["lab"]["device_cgroup_rules"] = ["c 1:3 rwm"]
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_gpu_requests(self):
+        cfg = config()
+        cfg["services"]["lab"]["gpus"] = "all"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
     def test_rejects_device_passthrough(self):
         cfg = config()
         cfg["services"]["lab"]["devices"] = ["/dev/sda:/dev/sda"]
@@ -75,6 +116,24 @@ class ComposePolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_compose_config(cfg)
 
+    def test_rejects_unbounded_pid_limit(self):
+        cfg = config()
+        cfg["services"]["lab"]["pids_limit"] = 0
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_excessive_memory_limit(self):
+        cfg = config()
+        cfg["services"]["lab"]["mem_limit"] = "1g"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_unbounded_cpu_limit(self):
+        cfg = config()
+        cfg["services"]["lab"]["cpus"] = 0
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
     def test_requires_read_only_root(self):
         cfg = config()
         cfg["services"]["lab"]["read_only"] = False
@@ -83,6 +142,77 @@ class ComposePolicyTests(unittest.TestCase):
 
     def test_runtime_accepts_expected_isolation(self):
         self.assertTrue(validate_runtime_inspect(runtime_inspect()))
+
+    def test_runtime_accepts_hostconfig_tmpfs_without_mount_entry(self):
+        data = runtime_inspect()
+        data["Mounts"] = []
+        self.assertTrue(validate_runtime_inspect(data))
+
+    def test_runtime_rejects_extra_hostconfig_tmpfs(self):
+        data = runtime_inspect()
+        data["HostConfig"]["Tmpfs"]["/var/tmp"] = ""
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_host_pid_namespace(self):
+        data = runtime_inspect()
+        data["HostConfig"]["PidMode"] = "host"
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_host_ipc_namespace(self):
+        data = runtime_inspect()
+        data["HostConfig"]["IpcMode"] = "host"
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_host_uts_namespace(self):
+        data = runtime_inspect()
+        data["HostConfig"]["UTSMode"] = "host"
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_host_user_namespace(self):
+        data = runtime_inspect()
+        data["HostConfig"]["UsernsMode"] = "host"
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_host_cgroup_namespace(self):
+        data = runtime_inspect()
+        data["HostConfig"]["CgroupnsMode"] = "host"
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_device_passthrough(self):
+        data = runtime_inspect()
+        data["HostConfig"]["Devices"] = [{"PathOnHost": "/dev/example"}]
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_gpu_requests(self):
+        data = runtime_inspect()
+        data["HostConfig"]["DeviceRequests"] = [{"Driver": "nvidia"}]
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_wrong_pid_limit(self):
+        data = runtime_inspect()
+        data["HostConfig"]["PidsLimit"] = 0
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_wrong_memory_limit(self):
+        data = runtime_inspect()
+        data["HostConfig"]["Memory"] = 0
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_wrong_cpu_limit(self):
+        data = runtime_inspect()
+        data["HostConfig"]["NanoCpus"] = 0
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
 
     def test_runtime_rejects_privileged_container(self):
         data = runtime_inspect()
@@ -146,6 +276,51 @@ class ComposePolicyTests(unittest.TestCase):
 
     def test_runtime_allows_declared_tmpfs_mount(self):
         self.assertTrue(validate_runtime_inspect(runtime_inspect()))
+
+    def test_runtime_allows_docker_managed_tmpfs_mounts(self):
+        data = runtime_inspect()
+        data["Mounts"].extend([
+            {"Type": "tmpfs", "Source": "", "Destination": "/dev"},
+            {"Type": "tmpfs", "Source": "", "Destination": "/dev/shm"},
+        ])
+        self.assertTrue(validate_runtime_inspect(data))
+
+    def test_runtime_rejects_unexpected_tmpfs_mount(self):
+        data = runtime_inspect()
+        data["Mounts"].append({
+            "Type": "tmpfs", "Source": "", "Destination": "/opt/extra"
+        })
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_unexpected_host_mount(self):
+        data = runtime_inspect()
+        data["Mounts"].append({
+            "Type": "bind", "Source": "/host/data",
+            "Destination": "/mnt/data", "RW": False
+        })
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_compose_requires_tmpfs(self):
+        cfg = config()
+        cfg["services"]["lab"]["tmpfs"] = []
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_runtime_rejects_missing_tmpfs(self):
+        data = runtime_inspect()
+        data["Mounts"] = []
+        data["HostConfig"]["Tmpfs"] = {}
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_extra_tmpfs(self):
+        data = runtime_inspect()
+        data["Mounts"].append({"Type": "tmpfs", "Source": "", "Destination": "/var/tmp"})
+        data["HostConfig"]["Tmpfs"]["/var/tmp"] = ""
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
 
 
 if __name__ == "__main__":
