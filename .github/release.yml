@@ -1,0 +1,30 @@
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+    authors:
+      - github-actions[bot]
+  categories:
+    - title: "🚀 New Features"
+      labels:
+        - feature
+        - enhancement
+    - title: "🛠️ Fixes and Improvements"
+      labels:
+        - bug
+        - fix
+    - title: "📦 Other Changes"
+      labels:
+        - "*"
+
+template: |
+  ## What's Changed
+
+  $CHANGES
+
+  ## Official Project Channel
+
+  Official Telegram channel announced by the project owner:
+  https://t.me/VulnForge_Official
+
+  Any other Telegram channel not explicitly announced by the project owner is unofficial. Verify project announcements through the official channel above.
