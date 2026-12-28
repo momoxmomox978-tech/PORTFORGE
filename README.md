@@ -1,5 +1,7 @@
 # PORTFORGE — Intermediate Local Security Lab
 
+**Version:** v1.0.4 · **Official Telegram:** [VulnForge Official](https://t.me/VulnForge_Official)
+
 **One Port. One Target. One Flag.**
 
 PORTFORGE is an open-source Docker learning lab for practicing application security against a deliberately vulnerable toy API running locally. It is independent of VulnForge.
