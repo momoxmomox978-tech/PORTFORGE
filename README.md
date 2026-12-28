@@ -92,3 +92,11 @@ This is a deliberately vulnerable teaching service. Keep it on loopback, do not 
 ## Project status
 
 The initial implementation is under active development on `development/1.0.0`. Docker runtime behavior still needs to be exercised in a real Docker environment before a stable release is announced.
+
+## Support the project
+PORTFORGE is an independent open-source project maintained by its developer. Your support helps keep development moving:
+- Follow the [official Telegram channel](https://t.me/VulnForge_Official) for updates and announcements.
+- Star the [GitHub repository](https://github.com/momoxmomox978-tech/PORTFORGE) and share the project with people interested in safe, local cybersecurity learning.
+- Report bugs, suggest improvements, and contribute code or documentation through GitHub.
+
+Every follow, share, useful report, and contribution is appreciated. Thank you for helping this project continue to grow.
