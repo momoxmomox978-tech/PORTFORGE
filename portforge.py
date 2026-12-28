@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -10,6 +11,7 @@ ROOT = Path(__file__).resolve().parent
 COMPOSE = ROOT / "docker-compose.yml"
 EXPECTED_HOST = "127.0.0.1"
 EXPECTED_PORT = "8080"
+EXPECTED_VERSION = "1.0.6"
 BASE_URL = "http://127.0.0.1:8080"
 
 
@@ -25,8 +27,11 @@ def validate_compose_config(config):
     service = services["lab"]
     if service.get("privileged", False) or service.get("network_mode") == "host":
         raise ValueError("privileged mode and host networking are forbidden")
-    if service.get("volumes"):
-        raise ValueError("host volume mounts are forbidden")
+    forbidden_namespaces = ("pid", "ipc", "uts", "userns_mode", "cgroupns")
+    if any(service.get(key) == "host" for key in forbidden_namespaces):
+        raise ValueError("host namespaces are forbidden")
+    if service.get("devices") or service.get("volumes"):
+        raise ValueError("devices and host volume mounts are forbidden")
     ports = service.get("ports", [])
     if len(ports) != 1:
         raise ValueError("exactly one published port is required")
@@ -38,10 +43,71 @@ def validate_compose_config(config):
         raise ValueError("expected TCP 127.0.0.1:8080 -> container:8080")
     if service.get("read_only") is not True:
         raise ValueError("container root filesystem must be read-only")
+    if service.get("tmpfs") != ["/tmp"]:
+        raise ValueError("exactly one /tmp tmpfs mount is required")
     if "ALL" not in service.get("cap_drop", []):
         raise ValueError("all Linux capabilities must be dropped")
     if "no-new-privileges:true" not in service.get("security_opt", []):
         raise ValueError("no-new-privileges must be enabled")
+    return True
+
+
+def validate_runtime_inspect(data):
+    """Fail closed if the running container differs from the lab isolation policy."""
+    if data.get("State", {}).get("Running") is not True:
+        raise ValueError("container is not running")
+    host = data.get("HostConfig", {})
+    if host.get("Privileged") is not False:
+        raise ValueError("container must not be privileged")
+    if host.get("ReadonlyRootfs") is not True:
+        raise ValueError("container root filesystem is not read-only")
+    if "ALL" not in (host.get("CapDrop") or []):
+        raise ValueError("runtime did not drop all Linux capabilities")
+    if "no-new-privileges:true" not in (host.get("SecurityOpt") or []):
+        raise ValueError("runtime no-new-privileges is not enabled")
+    if host.get("NetworkMode") == "host":
+        raise ValueError("runtime host networking is forbidden")
+    if host.get("Binds"):
+        raise ValueError("runtime host bind mounts are forbidden")
+    user = str(data.get("Config", {}).get("User", "")).strip().lower()
+    if not user or user in {"root", "0", "0:0", "root:root"}:
+        raise ValueError("container must run as a non-root user")
+    mounts = data.get("Mounts", [])
+    tmpfs_mounts = [mount for mount in mounts if mount.get("Type") == "tmpfs"]
+    tmpfs_destinations = {mount.get("Destination") for mount in tmpfs_mounts}
+    allowed_tmpfs_destinations = {"/tmp", "/dev", "/dev/shm"}
+    tmpfs = host.get("Tmpfs")
+    if tmpfs is not None:
+        if set(tmpfs) != {"/tmp"}:
+            raise ValueError("runtime HostConfig must contain only the /tmp tmpfs mount")
+    elif "/tmp" not in tmpfs_destinations or not tmpfs_destinations.issubset(allowed_tmpfs_destinations):
+        raise ValueError("runtime must include /tmp and no unexpected tmpfs mounts")
+    if not tmpfs_destinations.issubset(allowed_tmpfs_destinations):
+        raise ValueError("runtime contains an unexpected tmpfs mount")
+    docker_metadata_paths = {"/etc/hosts", "/etc/hostname", "/etc/resolv.conf"}
+    unexpected_mounts = [
+        mount for mount in mounts
+        if mount.get("Type") != "tmpfs"
+        and not (
+            mount.get("Type") == "bind"
+            and mount.get("Destination") in docker_metadata_paths
+            and mount.get("RW") is False
+        )
+    ]
+    if unexpected_mounts:
+        raise ValueError("runtime contains an unexpected host or writable mount")
+    ports = data.get("NetworkSettings", {}).get("Ports", {})
+    bindings = ports.get("8080/tcp", [])
+    if len(bindings) != 1:
+        raise ValueError("expected exactly one published TCP binding")
+    binding = bindings[0]
+    if binding.get("HostIp") != EXPECTED_HOST or binding.get("HostPort") != EXPECTED_PORT:
+        raise ValueError("published port is not loopback-only on 8080")
+    if set(ports) != {"8080/tcp"}:
+        raise ValueError("unexpected additional published container ports")
+    host_bindings = host.get("PortBindings") or {}
+    if set(host_bindings) != {"8080/tcp"}:
+        raise ValueError("Docker HostConfig contains unexpected port bindings")
     return True
 
 
@@ -66,24 +132,30 @@ def verify_runtime():
         raise SystemExit("Runtime check failed: Docker did not return a container ID.")
     inspected = run(["docker", "inspect", container_id], capture=True)
     data = json.loads(inspected.stdout)[0]
-    bindings = data.get("NetworkSettings", {}).get("Ports", {}).get("8080/tcp", [])
-    if len(bindings) != 1:
-        raise SystemExit("Runtime check failed: expected exactly one published TCP binding.")
-    binding = bindings[0]
-    if binding.get("HostIp") != EXPECTED_HOST or binding.get("HostPort") != EXPECTED_PORT:
-        raise SystemExit("Runtime check failed: published port is not loopback-only on 8080.")
-    print("Runtime OK: one running container and one loopback-only published port.")
-
-
-def check_health():
     try:
-        with urlopen(BASE_URL + "/health", timeout=3) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-            if response.status != 200 or payload.get("status") != "ok":
-                raise RuntimeError("unexpected health response")
-    except Exception as exc:
-        raise SystemExit(f"Health check failed: {exc}") from exc
-    print("Health OK: local PORTFORGE service is responding.")
+        validate_runtime_inspect(data)
+    except ValueError as exc:
+        raise SystemExit(f"Runtime check failed: {exc}") from exc
+    print("Runtime OK: non-root user, isolation settings, and one loopback-only port verified.")
+
+
+def check_health(retries=10, delay=0.25):
+    last_error = None
+    for attempt in range(retries):
+        try:
+            with urlopen(BASE_URL + "/health", timeout=3) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+                if (response.status != 200 or payload.get("status") != "ok"
+                        or payload.get("service") != "portforge-lab"
+                        or payload.get("version") != EXPECTED_VERSION):
+                    raise RuntimeError("unexpected health response or version mismatch")
+            print("Health OK: local PORTFORGE service is responding.")
+            return
+        except Exception as exc:
+            last_error = exc
+            if attempt + 1 < retries:
+                time.sleep(delay)
+    raise SystemExit(f"Health check failed: {last_error}")
 
 
 def main():
