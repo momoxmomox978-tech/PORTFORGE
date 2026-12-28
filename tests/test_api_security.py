@@ -95,7 +95,7 @@ class APISecurityTests(unittest.TestCase):
 
 
     def test_unsupported_methods_return_json_405(self):
-        for method in ("HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT"):
+        for method in ("POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT"):
             request = Request(self.base + "/secure/records/2", data=b"{}" if method in ("POST", "PUT", "PATCH") else None,
                               method=method, headers={"Content-Type": "application/json"})
             try:
@@ -109,6 +109,19 @@ class APISecurityTests(unittest.TestCase):
                 self.assertEqual(response.headers["Allow"], "GET")
                 self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
                 self.assertEqual(response.headers["Cache-Control"], "no-store")
+
+    def test_head_returns_empty_405_with_security_headers(self):
+        request = Request(self.base + "/health", method="HEAD")
+        try:
+            response = urlopen(request, timeout=3)
+        except HTTPError as error:
+            response = error
+        with response:
+            self.assertEqual(response.status, 405)
+            self.assertEqual(response.read(), b"")
+            self.assertEqual(response.headers["Allow"], "GET")
+            self.assertTrue(response.headers["X-Request-ID"])
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
 
     def test_allow_header_only_appears_on_method_errors(self):
         _, _, headers = self.request_json("/health")
