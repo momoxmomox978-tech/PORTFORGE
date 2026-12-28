@@ -79,8 +79,13 @@ def validate_runtime_inspect(data):
         raise ValueError("container must run as a non-root user")
     mounts = data.get("Mounts", [])
     tmpfs_mounts = [mount for mount in mounts if mount.get("Type") == "tmpfs"]
-    if (len(tmpfs_mounts) != 1 or tmpfs_mounts[0].get("Destination") != "/tmp"):
-        raise ValueError("exactly the declared /tmp tmpfs mount is required")
+    tmpfs_destinations = {mount.get("Destination") for mount in tmpfs_mounts}
+    # Docker may add /dev and /dev/shm tmpfs mounts for container runtime
+    # devices. /tmp is the only project-declared tmpfs; allow these two
+    # Docker-managed defaults but reject every other tmpfs destination.
+    allowed_tmpfs_destinations = {"/tmp", "/dev", "/dev/shm"}
+    if "/tmp" not in tmpfs_destinations or not tmpfs_destinations.issubset(allowed_tmpfs_destinations):
+        raise ValueError("runtime must include the declared /tmp tmpfs and no unexpected tmpfs mounts")
     # Docker automatically injects these read-only container metadata files.
     # They are not Compose host-volume mounts; reject every other undeclared mount.
     docker_metadata_paths = {"/etc/hosts", "/etc/hostname", "/etc/resolv.conf"}
