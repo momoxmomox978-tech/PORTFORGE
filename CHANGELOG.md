@@ -13,7 +13,7 @@ This file is the project's version-by-version change log. New entries are added 
 - Keep the `Allow: GET` header limited to method-not-allowed responses.
 - Return a bodyless `HEAD` response while retaining security headers and request correlation.
 - Require exactly one `/tmp` tmpfs mount in Compose policy and runtime inspection.
-- Extend regression tests for HTTP methods, request IDs, tmpfs policy, and runtime isolation.
+- Expand API regression coverage for health and metadata, ownership checks, invalid IDs, query strings, response headers, unique request IDs, bodyless HEAD, unsupported methods, and unknown routes.\n- Extend runtime regression tests for tmpfs policy and container isolation.
 - Keep the lab bound to the single loopback-only published port `127.0.0.1:8080`.
 
 **Verification:** GitHub Actions run [#52384106112](https://github.com/momoxmomox978-tech/PORTFORGE/actions/runs/52384106112) passed compilation, unit tests, Compose policy validation, and Docker image build for commit `dea9fca64e860990b13fe18673b4627b3e0bf75b`. A live Docker runtime verification has not yet been confirmed; therefore v1.0.6 is not declared stable.
