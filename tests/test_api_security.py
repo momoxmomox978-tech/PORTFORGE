@@ -77,6 +77,11 @@ class APISecurityTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("positive integer", payload["error"])
 
+    def test_rejects_oversized_record_ids_without_crashing(self):
+        status, payload, _ = self.request_json("/secure/records/" + ("9" * 5000))
+        self.assertEqual(status, 400)
+        self.assertIn("positive integer", payload["error"])
+
     def test_rejects_unicode_digits(self):
         status, payload, _ = self.request_json("/secure/records/٢")
         self.assertEqual(status, 400)
