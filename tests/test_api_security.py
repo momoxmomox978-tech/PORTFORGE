@@ -152,5 +152,31 @@ class APISecurityTests(unittest.TestCase):
         self.assertTrue(event["request_id"])
 
 
+    def test_challenge_catalog_lists_available_local_exercise(self):
+        status, payload, headers = self.request_json("/api/challenges")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["count"], 1)
+        challenge = payload["challenges"][0]
+        self.assertEqual(challenge["id"], "bola-01")
+        self.assertEqual(challenge["status"], "available")
+        self.assertEqual(challenge["vulnerable_route"], "/api/records/{id}")
+        self.assertEqual(challenge["defensive_route"], "/secure/records/{id}")
+        self.assertTrue(headers["X-Request-ID"])
+
+    def test_challenge_catalog_is_reflected_in_root_metadata(self):
+        status, payload, _ = self.request_json("/")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["routes"]["challenge_catalog"], "/api/challenges")
+
+    def test_challenge_catalog_has_distinct_audit_route(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.request_json("/api/challenges")
+        event = json.loads(output.getvalue().strip().splitlines()[-1])
+        self.assertEqual(event["route"], "challenge_catalog")
+        self.assertEqual(event["status"], 200)
+
+
+
 if __name__ == "__main__":
     unittest.main()
