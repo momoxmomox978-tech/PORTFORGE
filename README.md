@@ -1,68 +1,92 @@
-# PORTFORGE 1.0.0 — Intermediate Lab
+# PORTFORGE 1.0.0 — Intermediate Local Lab
 
 **One Port. One Target. One Flag.**
 
-PORTFORGE is a standalone intermediate cybersecurity learning lab. It is a separate project from VulnForge and is intended for authorized, local-only practice using intentionally vulnerable Docker challenges.
+PORTFORGE is a standalone, open-source cybersecurity training project. It is separate from VulnForge and is designed for intermediate learners using a deliberately flawed toy API inside a local Docker container.
 
-> **Current status: Initial project setup.** The design and repository are published; the runnable lab engine and challenge are not complete yet.
+> **Development status:** The first runnable lab implementation is on the `development/1.0.0` branch. It is not yet a stable release. The exercise is intentionally limited to this local container.
 
-## Core idea
+## What is included
 
-The learner is given one authorized local service endpoint. They identify the service, analyze the challenge, complete a bounded exercise inside the lab, submit the flag, and review the defensive fix.
+- One Docker service and exactly one published TCP port.
+- Host binding restricted to `127.0.0.1:8080`.
+- A small HTTP records API demonstrating a broken access-control lesson.
+- A local flag in the training record.
+- A lifecycle helper that checks Docker Compose configuration before starting.
+- Automated source-policy tests and GitHub Actions checks.
+- MIT open-source license.
 
-## Version 1.0.0 goals
+## Requirements
 
-- Intermediate-level guided challenges.
-- Exactly one published TCP port per running challenge.
-- Bind only to `127.0.0.1` — never expose the target on a public interface.
-- Docker-based isolated target lifecycle.
-- Service identification limited to the active lab endpoint.
-- Flag submission and local progress tracking.
-- Clear explanations and defensive remediation.
-- Automated tests for port policy, target boundaries, flag validation, and cleanup.
+- Python 3.10 or newer.
+- Docker Engine or Docker Desktop with the Docker Compose plugin.
 
-## Planned layout
+## Run the lab
 
-```text
-PORTFORGE/
-├── README.md
-├── config/
-│   └── lab.json
-├── challenges/
-│   └── intermediate-01/
-│       ├── README.md
-│       └── Dockerfile
-├── portforge/
-│   ├── __init__.py
-│   ├── cli.py
-│   ├── lab.py
-│   ├── discovery.py
-│   └── validator.py
-└── tests/
-    ├── test_single_port_policy.py
-    └── test_lab_lifecycle.py
+Clone this repository, then enter its directory:
+
+```bash
+git clone https://github.com/momoxmomox978-tech/PORTFORGE.git
+cd PORTFORGE
+git checkout development/1.0.0
 ```
 
-## Safety boundaries
+Check the single-port policy before starting:
 
-- Only project-owned, intentionally vulnerable containers are in scope.
-- Discovery is restricted to the active lab endpoint; no public IPs, arbitrary hosts, or network-range scanning.
-- The single published port must bind to loopback (`127.0.0.1`).
-- No host networking, reverse shells, persistence, stealth, evasion, or credential theft.
-- The lab must stop and remove its container cleanly.
-- If the configured port is occupied or Docker is unavailable, startup must fail clearly rather than silently opening another port.
+```bash
+python portforge.py check
+```
 
-## Planned learner flow
+Start the local lab:
 
-1. Start the isolated challenge.
-2. Verify that exactly one loopback-only TCP port is published.
-3. Identify the service on that authorized endpoint.
-4. Analyze the challenge clues and documented weakness.
-5. Complete the bounded exercise and retrieve the lab flag.
-6. Submit the flag and read the remediation notes.
+```bash
+python portforge.py up
+```
 
-## Development
+Open the lab at **http://127.0.0.1:8080**. The landing page describes the exercise and its scope. Work only with this local lab endpoint.
 
-This repository is the independent home of PORTFORGE. Releases will be published here separately from VulnForge.
+When finished:
 
-Contributions and issue reports are welcome. Please keep all testing within the local lab and systems you are explicitly authorized to assess.
+```bash
+python portforge.py status
+python portforge.py down
+```
+
+## Challenge learning objective
+
+The sample records API is intentionally missing per-record authorization. Compare the sample record with the neighboring training record identifier in this toy service, observe the access-control mistake, and identify how an application should enforce ownership checks on every record request.
+
+The challenge flag is a local training token. It is not a credential and must never be reused elsewhere.
+
+## Single-port guarantee
+
+The Compose configuration publishes only:
+
+```text
+127.0.0.1:8080 -> container:8080/tcp
+```
+
+The helper checks the rendered Compose configuration and refuses to start if the service count, port count, host address, port number, or protocol differs from the expected policy. It never selects a different port automatically.
+
+## Tests
+
+Run the checks without starting Docker:
+
+```bash
+python -m compileall -q portforge.py portforge tests
+python -m unittest discover -s tests -v
+```
+
+GitHub Actions runs these checks on pushes to the development branch and on pull requests to main.
+
+## Open source
+
+PORTFORGE is released under the MIT License. See [LICENSE](LICENSE) and [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Safety
+
+This is a deliberately vulnerable teaching service. Keep it on loopback, do not expose it to the internet or shared networks, and do not adapt the exercise to systems you do not own or have explicit permission to test. The project does not include public-network scanning, persistence, stealth, reverse shells, or credential collection.
+
+## Project status
+
+The initial implementation is under active development on `development/1.0.0`. Docker runtime behavior still needs to be exercised in a real Docker environment before a stable release is announced.
