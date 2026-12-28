@@ -106,6 +106,11 @@ class ComposePolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_runtime_inspect(data)
 
+    def test_runtime_allows_declared_tmpfs_mount(self):
+        data = runtime_inspect()
+        data["Mounts"] = [{"Type": "tmpfs", "Source": "", "Destination": "/tmp"}]
+        self.assertTrue(validate_runtime_inspect(data))
+
 
 if __name__ == "__main__":
     unittest.main()
