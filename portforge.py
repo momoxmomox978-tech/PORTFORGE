@@ -72,9 +72,25 @@ def validate_runtime_inspect(data):
     if not user or user in {"root", "0", "0:0", "root:root"}:
         raise ValueError("container must run as a non-root user")
     mounts = data.get("Mounts", [])
-    if (len(mounts) != 1 or mounts[0].get("Type") != "tmpfs"
-            or mounts[0].get("Destination") != "/tmp"):
-        raise ValueError("exactly one /tmp tmpfs mount is required")
+    tmpfs_mounts = [mount for mount in mounts if mount.get("Type") == "tmpfs"]
+    tmpfs_destinations = {mount.get("Destination") for mount in tmpfs_mounts}
+    # Docker may add these runtime-managed tmpfs mounts for device support.
+    # /tmp remains the only project-declared tmpfs mount.
+    allowed_tmpfs_destinations = {"/tmp", "/dev", "/dev/shm"}
+    if "/tmp" not in tmpfs_destinations or not tmpfs_destinations.issubset(allowed_tmpfs_destinations):
+        raise ValueError("runtime must include /tmp and no unexpected tmpfs mounts")
+    docker_metadata_paths = {"/etc/hosts", "/etc/hostname", "/etc/resolv.conf"}
+    unexpected_mounts = [
+        mount for mount in mounts
+        if mount.get("Type") != "tmpfs"
+        and not (
+            mount.get("Type") == "bind"
+            and mount.get("Destination") in docker_metadata_paths
+            and mount.get("RW") is False
+        )
+    ]
+    if unexpected_mounts:
+        raise ValueError("runtime contains an unexpected host or writable mount")
     tmpfs = host.get("Tmpfs") or {}
     if set(tmpfs) != {"/tmp"}:
         raise ValueError("Docker HostConfig must contain only the /tmp tmpfs mount")
