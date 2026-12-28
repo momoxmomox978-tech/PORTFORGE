@@ -12,15 +12,17 @@ def config():
 def runtime_inspect():
     return {
         "State": {"Running": True},
+        "Config": {"User": "10001"},
         "HostConfig": {
             "Privileged": False,
             "ReadonlyRootfs": True,
             "CapDrop": ["ALL"],
             "SecurityOpt": ["no-new-privileges:true"],
             "NetworkMode": "portforge_default",
-            "Binds": []
+            "Binds": [],
+            "PortBindings": {"8080/tcp": [{"HostIp": "127.0.0.1", "HostPort": "8080"}]}
         },
-        "Mounts": [],
+        "Mounts": [{"Type": "tmpfs", "Source": "", "Destination": "/tmp"}],
         "NetworkSettings": {
             "Ports": {"8080/tcp": [{"HostIp": "127.0.0.1", "HostPort": "8080"}]}
         }
@@ -46,6 +48,18 @@ class ComposePolicyTests(unittest.TestCase):
     def test_rejects_host_network(self):
         cfg = config()
         cfg["services"]["lab"]["network_mode"] = "host"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_host_pid_namespace(self):
+        cfg = config()
+        cfg["services"]["lab"]["pid"] = "host"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_device_passthrough(self):
+        cfg = config()
+        cfg["services"]["lab"]["devices"] = ["/dev/sda:/dev/sda"]
         with self.assertRaises(ValueError):
             validate_compose_config(cfg)
 
@@ -100,16 +114,38 @@ class ComposePolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_runtime_inspect(data)
 
-    def test_runtime_rejects_host_mounts(self):
+    def test_runtime_rejects_extra_host_port_binding(self):
+        data = runtime_inspect()
+        data["HostConfig"]["PortBindings"]["9090/tcp"] = []
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_root_user(self):
+        data = runtime_inspect()
+        data["Config"]["User"] = "0"
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_missing_user(self):
+        data = runtime_inspect()
+        data["Config"]["User"] = ""
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_host_bind_mounts(self):
         data = runtime_inspect()
         data["Mounts"] = [{"Type": "bind", "Source": "/", "Destination": "/host"}]
         with self.assertRaises(ValueError):
             validate_runtime_inspect(data)
 
-    def test_runtime_allows_declared_tmpfs_mount(self):
+    def test_runtime_rejects_unexpected_tmpfs_destination(self):
         data = runtime_inspect()
-        data["Mounts"] = [{"Type": "tmpfs", "Source": "", "Destination": "/tmp"}]
-        self.assertTrue(validate_runtime_inspect(data))
+        data["Mounts"] = [{"Type": "tmpfs", "Source": "", "Destination": "/etc"}]
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_allows_declared_tmpfs_mount(self):
+        self.assertTrue(validate_runtime_inspect(runtime_inspect()))
 
 
 if __name__ == "__main__":
