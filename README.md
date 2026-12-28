@@ -9,7 +9,9 @@ PORTFORGE is an open-source Docker learning lab for practicing application secur
 > **⚠️ STATUS: UNDER TESTING — UNSTABLE DEVELOPMENT BUILD.** Version 1.0.6 is experimental and may contain bugs or incomplete behavior. It has not been declared stable or production-ready. Use only in the isolated local lab and expect changes.
 
 ## What's new in 1.0.6
-- Adds a server-generated `X-Request-ID` response header to each JSON response.
+- Adds a server-generated `X-Request-ID` response header to each JSON response and correlates it with the matching audit event.
+- Explicitly returns JSON 405 responses for unsupported HTTP methods; the `Allow: GET` header is now limited to 405 responses.
+- Runtime verification now requires exactly one `/tmp` tmpfs mount in both Compose configuration and Docker's inspected runtime settings.
 - Adds the same request correlation ID to the matching structured audit event, making local troubleshooting easier.
 - Keeps request IDs server-generated; caller-supplied identity and path data are not copied into audit events.
 - Updates the API version, container image tag, runtime health check, and regression tests.
