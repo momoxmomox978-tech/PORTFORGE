@@ -25,8 +25,11 @@ def validate_compose_config(config):
     service = services["lab"]
     if service.get("privileged", False) or service.get("network_mode") == "host":
         raise ValueError("privileged mode and host networking are forbidden")
-    if service.get("volumes"):
-        raise ValueError("host volume mounts are forbidden")
+    forbidden_namespaces = ("pid", "ipc", "uts", "userns_mode", "cgroupns")
+    if any(service.get(key) == "host" for key in forbidden_namespaces):
+        raise ValueError("host namespaces are forbidden")
+    if service.get("devices") or service.get("volumes"):
+        raise ValueError("devices and host volume mounts are forbidden")
     ports = service.get("ports", [])
     if len(ports) != 1:
         raise ValueError("exactly one published port is required")
@@ -60,18 +63,28 @@ def validate_runtime_inspect(data):
         raise ValueError("runtime no-new-privileges is not enabled")
     if host.get("NetworkMode") == "host":
         raise ValueError("runtime host networking is forbidden")
-    if host.get("Binds") or any(mount.get("Type") == "bind" for mount in data.get("Mounts", [])):
+    if host.get("Binds"):
         raise ValueError("runtime host bind mounts are forbidden")
+    user = str(data.get("Config", {}).get("User", "")).strip().lower()
+    if not user or user in {"root", "0", "0:0", "root:root"}:
+        raise ValueError("container must run as a non-root user")
+    mounts = data.get("Mounts", [])
+    if any(mount.get("Type") != "tmpfs" or mount.get("Destination") != "/tmp"
+           for mount in mounts):
+        raise ValueError("only the declared /tmp tmpfs mount is allowed")
 
-    bindings = data.get("NetworkSettings", {}).get("Ports", {}).get("8080/tcp", [])
+    ports = data.get("NetworkSettings", {}).get("Ports", {})
+    bindings = ports.get("8080/tcp", [])
     if len(bindings) != 1:
         raise ValueError("expected exactly one published TCP binding")
     binding = bindings[0]
     if binding.get("HostIp") != EXPECTED_HOST or binding.get("HostPort") != EXPECTED_PORT:
         raise ValueError("published port is not loopback-only on 8080")
-    published = data.get("NetworkSettings", {}).get("Ports", {})
-    if set(published) != {"8080/tcp"}:
+    if set(ports) != {"8080/tcp"}:
         raise ValueError("unexpected additional published container ports")
+    host_bindings = host.get("PortBindings") or {}
+    if set(host_bindings) != {"8080/tcp"}:
+        raise ValueError("Docker HostConfig contains unexpected port bindings")
     return True
 
 
@@ -100,7 +113,7 @@ def verify_runtime():
         validate_runtime_inspect(data)
     except ValueError as exc:
         raise SystemExit(f"Runtime check failed: {exc}") from exc
-    print("Runtime OK: isolation settings and the single loopback-only port are verified.")
+    print("Runtime OK: non-root user, isolation settings, and one loopback-only port verified.")
 
 
 def check_health():
