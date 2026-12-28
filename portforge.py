@@ -42,6 +42,8 @@ def validate_compose_config(config):
         raise ValueError("expected TCP 127.0.0.1:8080 -> container:8080")
     if service.get("read_only") is not True:
         raise ValueError("container root filesystem must be read-only")
+    if service.get("tmpfs") != ["/tmp"]:
+        raise ValueError("exactly one /tmp tmpfs mount is required")
     if "ALL" not in service.get("cap_drop", []):
         raise ValueError("all Linux capabilities must be dropped")
     if "no-new-privileges:true" not in service.get("security_opt", []):
@@ -70,9 +72,12 @@ def validate_runtime_inspect(data):
     if not user or user in {"root", "0", "0:0", "root:root"}:
         raise ValueError("container must run as a non-root user")
     mounts = data.get("Mounts", [])
-    if any(mount.get("Type") != "tmpfs" or mount.get("Destination") != "/tmp"
-           for mount in mounts):
-        raise ValueError("only the declared /tmp tmpfs mount is allowed")
+    if (len(mounts) != 1 or mounts[0].get("Type") != "tmpfs"
+            or mounts[0].get("Destination") != "/tmp"):
+        raise ValueError("exactly one /tmp tmpfs mount is required")
+    tmpfs = host.get("Tmpfs") or {}
+    if set(tmpfs) != {"/tmp"}:
+        raise ValueError("Docker HostConfig must contain only the /tmp tmpfs mount")
 
     ports = data.get("NetworkSettings", {}).get("Ports", {})
     bindings = ports.get("8080/tcp", [])
