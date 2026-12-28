@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent
 COMPOSE = ROOT / "docker-compose.yml"
 EXPECTED_HOST = "127.0.0.1"
 EXPECTED_PORT = "8080"
-EXPECTED_VERSION = "1.0.5"
+EXPECTED_VERSION = "1.0.6"
 BASE_URL = "http://127.0.0.1:8080"
 
 
