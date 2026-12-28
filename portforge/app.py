@@ -6,6 +6,7 @@ import json
 import os
 from urllib.parse import urlparse
 
+VERSION = "1.0.5"
 FLAG = os.environ.get("PORTFORGE_FLAG", "PF{intermediate_local_lab}")
 RECORDS = {
     1: {"id": 1, "owner": "trainee", "note": "Welcome to the records exercise."},
@@ -14,7 +15,7 @@ RECORDS = {
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "PORTFORGE-Lab/1.0.4"
+    server_version = "PORTFORGE-Lab/1.0.5"
     sys_version = ""
 
     def send_json(self, status, payload):
@@ -28,8 +29,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
         self.end_headers()
-        self.wfile.write(body)
-        self._audit_response(status)
+        # Record the response even if the client disconnects while the body is being sent.
+        try:
+            self.wfile.write(body)
+        finally:
+            self._audit_response(status)
 
     def _audit_response(self, status):
         path = urlparse(self.path).path
@@ -56,12 +60,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/health":
-            self.send_json(200, {"status": "ok", "service": "portforge-lab", "version": "1.0.4"})
+            self.send_json(200, {"status": "ok", "service": "portforge-lab", "version": VERSION})
             return
         if path == "/":
             self.send_json(200, {
                 "project": "PORTFORGE",
-                "version": "1.0.4",
+                "version": VERSION,
                 "level": "Intermediate",
                 "challenge": "Broken object-level authorization",
                 "routes": {
