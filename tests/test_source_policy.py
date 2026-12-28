@@ -18,8 +18,22 @@ class SourcePolicyTests(unittest.TestCase):
 
     def test_service_has_no_external_dependencies(self):
         text = (ROOT / "Dockerfile").read_text()
-        self.assertIn("python:3.12-alpine", text)
+        self.assertIn("python:3.12.16-alpine3.25", text)
         self.assertNotIn("pip install", text)
+
+    def test_dockerfile_has_healthcheck(self):
+        text = (ROOT / "Dockerfile").read_text()
+        self.assertIn("HEALTHCHECK", text)
+
+    def test_compose_has_resource_limits(self):
+        text = (ROOT / "docker-compose.yml").read_text()
+        self.assertIn("pids_limit: 128", text)
+        self.assertIn("mem_limit: 256m", text)
+        self.assertIn("cpus: 1.0", text)
+
+    def test_compose_does_not_fix_container_name(self):
+        text = (ROOT / "docker-compose.yml").read_text()
+        self.assertNotIn("container_name:", text)
 
     def test_challenge_flag_is_local_training_value(self):
         text = (ROOT / "docker-compose.yml").read_text()
