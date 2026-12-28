@@ -28,6 +28,8 @@ PORTFORGE is an open-source Docker learning lab for practicing application secur
 - Intermediate BOLA/IDOR challenge with vulnerable and defensive routes.
 - Health endpoint, version reporting, and runtime verifier for actual Docker isolation settings.
 - Non-root container, read-only root filesystem, dropped capabilities, no-new-privileges.
+- Container resource ceilings: 128 PIDs, 256 MiB memory, and 1 CPU.
+- Docker healthcheck plus CI runtime smoke test that verifies the live container configuration and local API health.
 - Defensive HTTP response headers and strict record-ID validation.
 - Structured privacy-conscious API event logs with request correlation IDs.
 
