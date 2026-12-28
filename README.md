@@ -35,6 +35,8 @@ Follow the [CHANGELOG](CHANGELOG.md) for the version-by-version history. Publish
 - Intermediate BOLA/IDOR challenge with vulnerable and defensive routes.
 - Health endpoint, version reporting, and runtime verifier for actual Docker isolation settings.
 - Non-root container, read-only root filesystem, dropped capabilities, no-new-privileges.
+- Container resource ceilings: 128 processes, 256 MiB memory, and 1 CPU.
+- Fixed Python 3.12.16 / Alpine 3.25 base-image tag for more reproducible builds.
 - Defensive HTTP response headers and strict record-ID validation.
 - Structured privacy-conscious API event logs with request correlation IDs.
 
@@ -73,7 +75,7 @@ The `X-Lab-User` header is a toy identity, not authentication. Never use it in p
 Each API response emits one JSON event with a timestamp, server-generated request ID, HTTP method, route category, and status code. Logs intentionally exclude client addresses, identity headers, raw paths, query strings, record IDs, and response bodies. These logs are for local learning and are not a production audit system.
 
 ## Single-port and isolation policy
-The only host publication is `127.0.0.1:8080 -> container:8080/tcp`. Startup rejects extra services, ports, public binds, host networking, host namespaces, privileged mode, device passthrough, and host volume mounts. The runtime verifier independently checks the non-root user, read-only root filesystem, dropped capabilities, no-new-privileges setting, permitted tmpfs mount, and loopback-only port binding.
+The only host publication is `127.0.0.1:8080 -> container:8080/tcp`. Startup rejects extra services, ports, public binds, host networking, host namespaces, privileged mode, device passthrough, and host volume mounts. The runtime verifier independently checks the non-root user, read-only root filesystem, dropped capabilities, no-new-privileges setting, PID/IPC/UTS/user/cgroup namespace modes, device passthrough, 128-process/256-MiB/1-CPU limits, permitted tmpfs mounts, and loopback-only port binding.
 
 ## Official Telegram channel
 Official channel: https://t.me/VulnForge_Official
