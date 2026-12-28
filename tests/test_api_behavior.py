@@ -79,7 +79,7 @@ class ApiBehaviorTests(unittest.TestCase):
         self.assertEqual(self.request("/secure/records/999", user="trainee")["status"], 404)
 
     def test_invalid_record_ids_are_rejected(self):
-        for record_id in ("0", "-1", "1.2", "abc", "１２", "12345678901"):
+        for record_id in ("0", "-1", "1.2", "abc", "%EF%BC%91%EF%BC%92", "12345678901"):
             with self.subTest(record_id=record_id):
                 self.assertEqual(self.request(f"/secure/records/{record_id}", user="trainee")["status"], 400)
 
