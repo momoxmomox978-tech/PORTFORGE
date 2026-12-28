@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -26,11 +27,12 @@ def validate_compose_config(config):
     service = services["lab"]
     if service.get("privileged", False) or service.get("network_mode") == "host":
         raise ValueError("privileged mode and host networking are forbidden")
-    forbidden_namespaces = ("pid", "ipc", "uts", "userns_mode", "cgroupns")
-    if any(service.get(key) == "host" for key in forbidden_namespaces):
-        raise ValueError("host namespaces are forbidden")
-    if service.get("devices") or service.get("volumes"):
-        raise ValueError("devices and host volume mounts are forbidden")
+    forbidden_namespaces = ("pid", "ipc", "uts", "userns_mode", "cgroupns", "cgroup")
+    if any(str(service.get(key, "")).lower() == "host" for key in forbidden_namespaces):
+        raise ValueError("host namespaces and host cgroups are forbidden")
+    if (service.get("devices") or service.get("device_cgroup_rules")
+            or service.get("gpus") or service.get("volumes")):
+        raise ValueError("devices, device rules, GPUs, and host volume mounts are forbidden")
     ports = service.get("ports", [])
     if len(ports) != 1:
         raise ValueError("exactly one published port is required")
@@ -40,8 +42,16 @@ def validate_compose_config(config):
             or item.get("host_ip") != EXPECTED_HOST
             or item.get("protocol", "tcp") != "tcp"):
         raise ValueError("expected TCP 127.0.0.1:8080 -> container:8080")
+    if service.get("pids_limit") != 128:
+        raise ValueError("container PID limit must be 128")
+    if str(service.get("mem_limit", "")).lower() not in {"256m", "268435456"}:
+        raise ValueError("container memory limit must be 256 MiB")
+    if float(service.get("cpus", 0)) != 1.0:
+        raise ValueError("container CPU limit must be 1.0")
     if service.get("read_only") is not True:
         raise ValueError("container root filesystem must be read-only")
+    if service.get("tmpfs") != ["/tmp"]:
+        raise ValueError("exactly one /tmp tmpfs mount is required")
     if "ALL" not in service.get("cap_drop", []):
         raise ValueError("all Linux capabilities must be dropped")
     if "no-new-privileges:true" not in service.get("security_opt", []):
@@ -58,22 +68,52 @@ def validate_runtime_inspect(data):
         raise ValueError("container must not be privileged")
     if host.get("ReadonlyRootfs") is not True:
         raise ValueError("container root filesystem is not read-only")
+    if host.get("PidsLimit") != 128:
+        raise ValueError("runtime PID limit must be 128")
+    if host.get("Memory") != 268435456:
+        raise ValueError("runtime memory limit must be 256 MiB")
+    if host.get("NanoCpus") != 1000000000:
+        raise ValueError("runtime CPU limit must be 1.0")
     if "ALL" not in (host.get("CapDrop") or []):
         raise ValueError("runtime did not drop all Linux capabilities")
     if "no-new-privileges:true" not in (host.get("SecurityOpt") or []):
         raise ValueError("runtime no-new-privileges is not enabled")
     if host.get("NetworkMode") == "host":
         raise ValueError("runtime host networking is forbidden")
+    namespace_fields = ("PidMode", "IpcMode", "UTSMode", "UsernsMode", "CgroupnsMode")
+    if any(str(host.get(key, "")).lower() == "host" for key in namespace_fields):
+        raise ValueError("runtime host namespaces and host cgroups are forbidden")
+    if host.get("Devices") or host.get("DeviceRequests"):
+        raise ValueError("runtime device passthrough and GPU requests are forbidden")
     if host.get("Binds"):
         raise ValueError("runtime host bind mounts are forbidden")
     user = str(data.get("Config", {}).get("User", "")).strip().lower()
     if not user or user in {"root", "0", "0:0", "root:root"}:
         raise ValueError("container must run as a non-root user")
     mounts = data.get("Mounts", [])
-    if any(mount.get("Type") != "tmpfs" or mount.get("Destination") != "/tmp"
-           for mount in mounts):
-        raise ValueError("only the declared /tmp tmpfs mount is allowed")
-
+    tmpfs_mounts = [mount for mount in mounts if mount.get("Type") == "tmpfs"]
+    tmpfs_destinations = {mount.get("Destination") for mount in tmpfs_mounts}
+    allowed_tmpfs_destinations = {"/tmp", "/dev", "/dev/shm"}
+    tmpfs = host.get("Tmpfs")
+    if tmpfs is not None:
+        if set(tmpfs) != {"/tmp"}:
+            raise ValueError("runtime HostConfig must contain only the /tmp tmpfs mount")
+    elif "/tmp" not in tmpfs_destinations or not tmpfs_destinations.issubset(allowed_tmpfs_destinations):
+        raise ValueError("runtime must include /tmp and no unexpected tmpfs mounts")
+    if not tmpfs_destinations.issubset(allowed_tmpfs_destinations):
+        raise ValueError("runtime contains an unexpected tmpfs mount")
+    docker_metadata_paths = {"/etc/hosts", "/etc/hostname", "/etc/resolv.conf"}
+    unexpected_mounts = [
+        mount for mount in mounts
+        if mount.get("Type") != "tmpfs"
+        and not (
+            mount.get("Type") == "bind"
+            and mount.get("Destination") in docker_metadata_paths
+            and mount.get("RW") is False
+        )
+    ]
+    if unexpected_mounts:
+        raise ValueError("runtime contains an unexpected host or writable mount")
     ports = data.get("NetworkSettings", {}).get("Ports", {})
     bindings = ports.get("8080/tcp", [])
     if len(bindings) != 1:
@@ -117,17 +157,27 @@ def verify_runtime():
     print("Runtime OK: non-root user, isolation settings, and one loopback-only port verified.")
 
 
-def check_health():
-    try:
-        with urlopen(BASE_URL + "/health", timeout=3) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-            if (response.status != 200 or payload.get("status") != "ok"
-                    or payload.get("service") != "portforge-lab"
-                    or payload.get("version") != EXPECTED_VERSION):
-                raise RuntimeError("unexpected health response or version mismatch")
-    except Exception as exc:
-        raise SystemExit(f"Health check failed: {exc}") from exc
-    print("Health OK: local PORTFORGE service is responding.")
+def check_health(retries=30, delay=0.5):
+    if isinstance(retries, bool) or not isinstance(retries, int) or retries < 1:
+        raise ValueError("health-check retries must be a positive integer")
+    if isinstance(delay, bool) or not isinstance(delay, (int, float)) or delay < 0:
+        raise ValueError("health-check delay must be a non-negative number")
+    last_error = None
+    for attempt in range(retries):
+        try:
+            with urlopen(BASE_URL + "/health", timeout=3) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+                if (response.status != 200 or payload.get("status") != "ok"
+                        or payload.get("service") != "portforge-lab"
+                        or payload.get("version") != EXPECTED_VERSION):
+                    raise RuntimeError("unexpected health response or version mismatch")
+            print("Health OK: local PORTFORGE service is responding.")
+            return
+        except Exception as exc:
+            last_error = exc
+            if attempt + 1 < retries:
+                time.sleep(delay)
+    raise SystemExit(f"Health check failed: {last_error}")
 
 
 def main():
