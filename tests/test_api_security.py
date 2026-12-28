@@ -1,17 +1,22 @@
+import importlib.util
 import json
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from portforge.app import Handler
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("portforge_security_app", ROOT / "portforge" / "app.py")
+APP = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(APP)
 
 
 class APISecurityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), APP.Handler)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         cls.base = "http://127.0.0.1:%s" % cls.server.server_port
