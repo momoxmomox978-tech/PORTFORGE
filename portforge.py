@@ -60,8 +60,8 @@ def validate_runtime_inspect(data):
         raise ValueError("runtime no-new-privileges is not enabled")
     if host.get("NetworkMode") == "host":
         raise ValueError("runtime host networking is forbidden")
-    if host.get("Binds") or data.get("Mounts"):
-        raise ValueError("runtime host mounts are forbidden")
+    if host.get("Binds") or any(mount.get("Type") == "bind" for mount in data.get("Mounts", [])):
+        raise ValueError("runtime host bind mounts are forbidden")
 
     bindings = data.get("NetworkSettings", {}).get("Ports", {}).get("8080/tcp", [])
     if len(bindings) != 1:
