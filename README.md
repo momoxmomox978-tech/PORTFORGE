@@ -12,7 +12,8 @@ PORTFORGE is an open-source Docker learning lab for practicing application secur
 - Health endpoint, version reporting, and runtime verifier for the actual Docker port binding.
 - Non-root container, read-only root filesystem, dropped capabilities, no-new-privileges.
 - Defensive HTTP response headers and strict record-ID validation.
-- Automated API and Compose-policy tests.
+- Structured privacy-conscious API event logs (route category, method, status, timestamp only).
+- Automated API and Compose-policy regression tests.
 
 ## Requirements
 Python 3.10+ and Docker Engine/Desktop with Docker Compose plugin.
@@ -28,13 +29,13 @@ Open `http://127.0.0.1:8080`. The `up` command checks the Compose policy, starts
 
 ## Commands
 ```bash
-python portforge.py check   # Validate configuration
-python portforge.py up      # Build, start, verify port and health
-python portforge.py verify  # Verify running container and health
-python portforge.py health  # Check local service
-python portforge.py status  # Show container status
-python portforge.py logs    # Show recent logs
-python portforge.py down    # Stop and remove container
+python portforge.py check
+python portforge.py up
+python portforge.py verify
+python portforge.py health
+python portforge.py status
+python portforge.py logs
+python portforge.py down
 ```
 
 ## Challenge: broken object-level authorization
@@ -44,6 +45,9 @@ python portforge.py down    # Stop and remove container
 - `/` returns lab metadata and the current version.
 
 The `X-Lab-User` header is a toy identity, not authentication. Never use it in production. Real applications must derive identity from a trusted authenticated session and enforce authorization for every object.
+
+## Privacy-conscious event logs
+Each API response emits one JSON event with a timestamp, HTTP method, route category, and status code. Logs intentionally exclude client addresses, identity headers, raw paths, query strings, record IDs, and response bodies. These logs are for local learning and are not a production audit system.
 
 ## Single-port and isolation policy
 The only host publication is `127.0.0.1:8080 -> container:8080/tcp`. Startup rejects extra services, ports, public binds, host networking, privileged mode, and host volume mounts. The container uses a read-only root filesystem, drops all Linux capabilities, and enables no-new-privileges.
