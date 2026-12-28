@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PORTFORGE local training API with vulnerable and fixed access-control examples."""
+"""PORTFORGE local training API with vulnerable and defensive access-control examples."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -13,7 +13,8 @@ RECORDS = {
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "PORTFORGE-Lab/1.1"
+    server_version = "PORTFORGE-Lab/1.0.3"
+    sys_version = ""
 
     def send_json(self, status, payload):
         body = json.dumps(payload).encode("utf-8")
@@ -22,18 +23,21 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(body)
 
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/health":
-            self.send_json(200, {"status": "ok", "service": "portforge-lab"})
+            self.send_json(200, {"status": "ok", "service": "portforge-lab", "version": "1.0.3"})
             return
         if path == "/":
             self.send_json(200, {
                 "project": "PORTFORGE",
-                "version": "1.0.1-dev",
+                "version": "1.0.3",
                 "level": "Intermediate",
                 "challenge": "Broken object-level authorization",
                 "routes": {
@@ -53,10 +57,13 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(404, {"error": "not found"})
 
     def _get_record(self, path, enforce_owner):
-        try:
-            record_id = int(path.rsplit("/", 1)[1])
-        except ValueError:
-            self.send_json(400, {"error": "record ID must be numeric"})
+        raw_id = path.rsplit("/", 1)[1]
+        if not raw_id.isascii() or not raw_id.isdecimal():
+            self.send_json(400, {"error": "record ID must be a positive integer"})
+            return
+        record_id = int(raw_id)
+        if record_id < 1:
+            self.send_json(400, {"error": "record ID must be a positive integer"})
             return
         record = RECORDS.get(record_id)
         if record is None:
