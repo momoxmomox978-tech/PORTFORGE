@@ -17,7 +17,7 @@ class SourcePolicyTests(unittest.TestCase):
 
     def test_service_has_no_external_dependencies(self):
         text = (ROOT / "Dockerfile").read_text()
-        self.assertIn("python:3.12-alpine", text)
+        self.assertIn("python:3.12.16-alpine3.25", text)
         self.assertNotIn("pip install", text)
 
     def test_challenge_flag_is_local_training_value(self):
