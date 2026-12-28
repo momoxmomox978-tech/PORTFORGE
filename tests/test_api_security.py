@@ -46,12 +46,12 @@ class APISecurityTests(unittest.TestCase):
     def test_health_reports_current_version(self):
         status, payload, _ = self.request_json("/health")
         self.assertEqual(status, 200)
-        self.assertEqual(payload["version"], "1.0.6")
+        self.assertEqual(payload["version"], APP.VERSION)
 
     def test_root_metadata_reports_current_version(self):
         status, payload, _ = self.request_json("/")
         self.assertEqual(status, 200)
-        self.assertEqual(payload["version"], "1.0.6")
+        self.assertEqual(payload["version"], APP.VERSION)
         self.assertEqual(payload["project"], "PORTFORGE")
 
     def test_security_headers_are_present(self):
