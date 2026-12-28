@@ -1,7 +1,9 @@
 import importlib.util
+import io
 import json
 import threading
 import unittest
+from contextlib import redirect_stdout
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
@@ -40,7 +42,7 @@ class APISecurityTests(unittest.TestCase):
     def test_health_reports_version(self):
         status, payload, _ = self.request_json("/health")
         self.assertEqual(status, 200)
-        self.assertEqual(payload["version"], "1.0.3")
+        self.assertEqual(payload["version"], "1.0.4")
 
     def test_security_headers_are_present(self):
         status, _, headers = self.request_json("/")
@@ -75,6 +77,18 @@ class APISecurityTests(unittest.TestCase):
         status, payload, _ = self.request_json("/secure/records/٢")
         self.assertEqual(status, 400)
         self.assertIn("positive integer", payload["error"])
+
+    def test_audit_log_is_structured_and_does_not_leak_identity(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.request_json("/secure/records/1?private=query", {"X-Lab-User": "private-user"})
+        event = json.loads(output.getvalue().strip().splitlines()[-1])
+        self.assertEqual(event["event"], "api_response")
+        self.assertEqual(event["route"], "secure_record")
+        self.assertEqual(event["status"], 403)
+        self.assertNotIn("private-user", output.getvalue())
+        self.assertNotIn("private=query", output.getvalue())
+        self.assertNotIn('"id"', event)
 
 
 if __name__ == "__main__":
