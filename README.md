@@ -6,7 +6,7 @@
 
 PORTFORGE is an open-source Docker learning lab for practicing application security against a deliberately vulnerable toy API running locally. It is independent of VulnForge.
 
-> **STATUS: VERIFIED DEVELOPMENT BUILD.** Version 1.0.6 has passed local Python tests and a live Docker runtime smoke test. It remains unsuitable for production security use.
+> **STATUS: EXPERIMENTAL DEVELOPMENT BUILD.** Version 1.0.6 is still under verification. Do not treat it as a stable release or use it for production security decisions.
 
 ## Version updates and announcements
 
@@ -15,7 +15,8 @@ Follow the [CHANGELOG](CHANGELOG.md) for the version-by-version history. Publish
 ## What's new in 1.0.6
 - Adds a server-generated `X-Request-ID` response header to each JSON response and correlates it with the matching audit event.
 - Explicitly returns JSON 405 responses for unsupported HTTP methods; the `Allow: GET` header is now limited to 405 responses.
-- Runtime verification now requires exactly one `/tmp` tmpfs mount in both Compose configuration and Docker's inspected runtime settings.
+- Runtime verification checks the declared `/tmp` tmpfs policy while allowing Docker-managed runtime tmpfs mounts at `/dev` and `/dev/shm`.
+- Compose and runtime policy checks reject host PID, IPC, UTS, user, and cgroup namespaces, as well as device and GPU passthrough.
 - Adds the same request correlation ID to the matching structured audit event, making local troubleshooting easier.
 - Keeps request IDs server-generated; caller-supplied identity and path data are not copied into audit events.
 - Updates the API version, container image tag, runtime health check, and regression tests.
@@ -47,7 +48,7 @@ cd PORTFORGE
 python portforge.py check
 python portforge.py up
 ```
-Open `http://127.0.0.1:8080`. The `up` command checks the Compose policy, starts the lab, verifies the actual Docker port binding and runtime isolation settings, and checks local health.
+Open `http://127.0.0.1:8080`. The `up` command checks the Compose policy, starts the lab, verifies the actual Docker port binding and runtime isolation settings, and retries the local health check. CI results must be checked for the exact commit before calling a development build verified.
 
 ## Commands
 ```bash
