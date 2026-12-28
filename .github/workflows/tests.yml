@@ -23,3 +23,9 @@ jobs:
           python -c "import json; from portforge import validate_compose_config; validate_compose_config(json.load(open('/tmp/compose.json')))"
       - name: Build container image
         run: docker compose build
+      - name: Docker runtime smoke test
+        run: |
+          set -e
+          docker compose up -d
+          trap 'docker compose down --remove-orphans' EXIT
+          python portforge.py verify
