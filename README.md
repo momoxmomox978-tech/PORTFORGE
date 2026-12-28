@@ -82,3 +82,11 @@ MIT licensed. See [LICENSE](LICENSE) and [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Safety
 
 This deliberately vulnerable service is for the isolated local lab only. Keep it bound to loopback; never expose it to the internet or shared networks. Do not test systems outside this project or without explicit authorization. The project does not include public-network scanning, stealth, persistence, reverse shells, or credential collection.
+
+## Support the project
+PORTFORGE is an independent open-source project maintained by its developer. Your support helps keep development moving:
+- Follow the [official Telegram channel](https://t.me/VulnForge_Official) for updates and announcements.
+- Star the [GitHub repository](https://github.com/momoxmomox978-tech/PORTFORGE) and share the project with people interested in safe, local cybersecurity learning.
+- Report bugs, suggest improvements, and contribute code or documentation through GitHub.
+
+Every follow, share, useful report, and contribution is appreciated. Thank you for helping this project continue to grow.
