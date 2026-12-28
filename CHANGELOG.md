@@ -2,11 +2,11 @@
 
 This file is the project's version-by-version change log. New entries are added as changes are verified and committed.
 
-> **Current development status:** v1.0.6 is a verified development build. A successful local Docker runtime smoke test confirms this lab configuration; it is not production-security certification.
+> **Current development status:** v1.0.6 remains an experimental development build under verification. Do not infer a successful live Docker runtime test unless the exact commit has a passing runtime-smoke-test job.
 
 ## v1.0.6 — Under testing
 
-**Status:** Verified development build — not for production use.
+**Status:** Experimental development build — verification in progress; not a stable release.
 
 - Add server-generated `X-Request-ID` response headers and correlate them with structured API audit events.
 - Return consistent JSON `405 Method Not Allowed` responses for unsupported methods.
@@ -14,10 +14,10 @@ This file is the project's version-by-version change log. New entries are added 
 - Return a bodyless `HEAD` response while retaining security headers and request correlation.
 - Require exactly one `/tmp` tmpfs mount in Compose policy and runtime inspection.
 - Expand API regression coverage for health and metadata, ownership checks, invalid IDs, query strings, response headers, unique request IDs, bodyless HEAD, unsupported methods, and unknown routes.
-- Extend runtime regression tests for tmpfs policy and container isolation.
+- Extend runtime regression tests for tmpfs policy, host namespace rejection (PID, IPC, UTS, user, cgroup), and device/GPU passthrough rejection.
 - Keep the lab bound to the single loopback-only published port `127.0.0.1:8080`.
 
-**Verification:** Local verification passed 61 Python tests, Compose policy validation, Docker image build, runtime isolation inspection, and health checks for the v1.0.6 development branch.
+**Verification:** A GitHub Actions run passed compilation, Python tests, Compose policy validation, and image build for an earlier 1.0.6 commit. That run did not include a live Docker runtime smoke-test step. The latest isolation-policy changes are awaiting their own CI result.
 
 ## v1.0.5 — Stable release
 
