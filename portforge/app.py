@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """PORTFORGE local training API with vulnerable and defensive access-control examples."""
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -13,7 +14,7 @@ RECORDS = {
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "PORTFORGE-Lab/1.0.3"
+    server_version = "PORTFORGE-Lab/1.0.4"
     sys_version = ""
 
     def send_json(self, status, payload):
@@ -28,16 +29,39 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(body)
+        self._audit_response(status)
+
+    def _audit_response(self, status):
+        path = urlparse(self.path).path
+        if path == "/health":
+            route = "health"
+        elif path == "/":
+            route = "metadata"
+        elif path.startswith("/api/records/"):
+            route = "vulnerable_record"
+        elif path.startswith("/secure/records/"):
+            route = "secure_record"
+        else:
+            route = "unmatched"
+        # Deliberately omit client IP, headers, identity, query strings, IDs and response data.
+        event = {
+            "event": "api_response",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "method": self.command,
+            "route": route,
+            "status": status,
+        }
+        print(json.dumps(event, separators=(",", ":")), flush=True)
 
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/health":
-            self.send_json(200, {"status": "ok", "service": "portforge-lab", "version": "1.0.3"})
+            self.send_json(200, {"status": "ok", "service": "portforge-lab", "version": "1.0.4"})
             return
         if path == "/":
             self.send_json(200, {
                 "project": "PORTFORGE",
-                "version": "1.0.3",
+                "version": "1.0.4",
                 "level": "Intermediate",
                 "challenge": "Broken object-level authorization",
                 "routes": {
@@ -81,7 +105,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, record)
 
     def log_message(self, fmt, *args):
-        print("%s - %s" % (self.address_string(), fmt % args), flush=True)
+        # Avoid default access logs, which include raw request targets and query strings.
+        return
 
 
 if __name__ == "__main__":
