@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parent
 COMPOSE = ROOT / "docker-compose.yml"
 EXPECTED_HOST = "127.0.0.1"
 EXPECTED_PORT = "8080"
+EXPECTED_VERSION = "1.0.5"
 BASE_URL = "http://127.0.0.1:8080"
 
 
@@ -120,8 +121,10 @@ def check_health():
     try:
         with urlopen(BASE_URL + "/health", timeout=3) as response:
             payload = json.loads(response.read().decode("utf-8"))
-            if response.status != 200 or payload.get("status") != "ok":
-                raise RuntimeError("unexpected health response")
+            if (response.status != 200 or payload.get("status") != "ok"
+                    or payload.get("service") != "portforge-lab"
+                    or payload.get("version") != EXPECTED_VERSION):
+                raise RuntimeError("unexpected health response or version mismatch")
     except Exception as exc:
         raise SystemExit(f"Health check failed: {exc}") from exc
     print("Health OK: local PORTFORGE service is responding.")
