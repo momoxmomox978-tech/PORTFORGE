@@ -85,6 +85,17 @@ class ComposePolicyTests(unittest.TestCase):
     def test_runtime_accepts_expected_isolation(self):
         self.assertTrue(validate_runtime_inspect(runtime_inspect()))
 
+    def test_runtime_accepts_hostconfig_tmpfs_without_mount_entry(self):
+        data = runtime_inspect()
+        data["Mounts"] = []
+        self.assertTrue(validate_runtime_inspect(data))
+
+    def test_runtime_rejects_extra_hostconfig_tmpfs(self):
+        data = runtime_inspect()
+        data["HostConfig"]["Tmpfs"]["/var/tmp"] = ""
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
     def test_runtime_rejects_privileged_container(self):
         data = runtime_inspect()
         data["HostConfig"]["Privileged"] = True

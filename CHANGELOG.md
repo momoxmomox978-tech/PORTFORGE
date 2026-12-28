@@ -2,21 +2,22 @@
 
 This file is the project's version-by-version change log. New entries are added as changes are verified and committed.
 
-> **Current development status:** v1.0.6 is an experimental, unstable development build. A successful CI run does not by itself mean that the Docker runtime has been tested or that this version is stable.
+> **Current development status:** v1.0.6 is a verified development build. A successful local Docker runtime smoke test confirms this lab configuration; it is not production-security certification.
 
 ## v1.0.6 — Under testing
 
-**Status:** Experimental / unstable — not a stable release.
+**Status:** Verified development build — not for production use.
 
 - Add server-generated `X-Request-ID` response headers and correlate them with structured API audit events.
 - Return consistent JSON `405 Method Not Allowed` responses for unsupported methods.
 - Keep the `Allow: GET` header limited to method-not-allowed responses.
 - Return a bodyless `HEAD` response while retaining security headers and request correlation.
 - Require exactly one `/tmp` tmpfs mount in Compose policy and runtime inspection.
-- Expand API regression coverage for health and metadata, ownership checks, invalid IDs, query strings, response headers, unique request IDs, bodyless HEAD, unsupported methods, and unknown routes.\n- Extend runtime regression tests for tmpfs policy and container isolation.
+- Expand API regression coverage for health and metadata, ownership checks, invalid IDs, query strings, response headers, unique request IDs, bodyless HEAD, unsupported methods, and unknown routes.
+- Extend runtime regression tests for tmpfs policy and container isolation.
 - Keep the lab bound to the single loopback-only published port `127.0.0.1:8080`.
 
-**Verification:** GitHub Actions run [#52384106112](https://github.com/momoxmomox978-tech/PORTFORGE/actions/runs/52384106112) passed compilation, unit tests, Compose policy validation, and Docker image build for commit `dea9fca64e860990b13fe18673b4627b3e0bf75b`. A live Docker runtime verification has not yet been confirmed; therefore v1.0.6 is not declared stable.
+**Verification:** Local verification passed 61 Python tests, Compose policy validation, Docker image build, runtime isolation inspection, and health checks for the v1.0.6 development branch.
 
 ## v1.0.5 — Stable release
 

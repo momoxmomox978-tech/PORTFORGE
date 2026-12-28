@@ -7,7 +7,8 @@ ROOT = Path(__file__).resolve().parents[1]
 class SourcePolicyTests(unittest.TestCase):
     def test_compose_has_exactly_one_loopback_port_mapping(self):
         text = (ROOT / "docker-compose.yml").read_text()
-        mappings = [line.strip() for line in text.splitlines()
+        ports_section = text.split("    ports:\n", 1)[1].split("\n    restart:", 1)[0]
+        mappings = [line.strip() for line in ports_section.splitlines()
                     if line.strip().startswith('- "')]
         self.assertEqual(mappings, ['- "127.0.0.1:8080:8080/tcp"'])
 

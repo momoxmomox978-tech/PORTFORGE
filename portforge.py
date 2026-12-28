@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -74,11 +75,15 @@ def validate_runtime_inspect(data):
     mounts = data.get("Mounts", [])
     tmpfs_mounts = [mount for mount in mounts if mount.get("Type") == "tmpfs"]
     tmpfs_destinations = {mount.get("Destination") for mount in tmpfs_mounts}
-    # Docker may add these runtime-managed tmpfs mounts for device support.
-    # /tmp remains the only project-declared tmpfs mount.
     allowed_tmpfs_destinations = {"/tmp", "/dev", "/dev/shm"}
-    if "/tmp" not in tmpfs_destinations or not tmpfs_destinations.issubset(allowed_tmpfs_destinations):
+    tmpfs = host.get("Tmpfs")
+    if tmpfs is not None:
+        if set(tmpfs) != {"/tmp"}:
+            raise ValueError("runtime HostConfig must contain only the /tmp tmpfs mount")
+    elif "/tmp" not in tmpfs_destinations or not tmpfs_destinations.issubset(allowed_tmpfs_destinations):
         raise ValueError("runtime must include /tmp and no unexpected tmpfs mounts")
+    if not tmpfs_destinations.issubset(allowed_tmpfs_destinations):
+        raise ValueError("runtime contains an unexpected tmpfs mount")
     docker_metadata_paths = {"/etc/hosts", "/etc/hostname", "/etc/resolv.conf"}
     unexpected_mounts = [
         mount for mount in mounts
@@ -91,10 +96,6 @@ def validate_runtime_inspect(data):
     ]
     if unexpected_mounts:
         raise ValueError("runtime contains an unexpected host or writable mount")
-    tmpfs = host.get("Tmpfs") or {}
-    if set(tmpfs) != {"/tmp"}:
-        raise ValueError("Docker HostConfig must contain only the /tmp tmpfs mount")
-
     ports = data.get("NetworkSettings", {}).get("Ports", {})
     bindings = ports.get("8080/tcp", [])
     if len(bindings) != 1:
@@ -138,17 +139,23 @@ def verify_runtime():
     print("Runtime OK: non-root user, isolation settings, and one loopback-only port verified.")
 
 
-def check_health():
-    try:
-        with urlopen(BASE_URL + "/health", timeout=3) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-            if (response.status != 200 or payload.get("status") != "ok"
-                    or payload.get("service") != "portforge-lab"
-                    or payload.get("version") != EXPECTED_VERSION):
-                raise RuntimeError("unexpected health response or version mismatch")
-    except Exception as exc:
-        raise SystemExit(f"Health check failed: {exc}") from exc
-    print("Health OK: local PORTFORGE service is responding.")
+def check_health(retries=10, delay=0.25):
+    last_error = None
+    for attempt in range(retries):
+        try:
+            with urlopen(BASE_URL + "/health", timeout=3) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+                if (response.status != 200 or payload.get("status") != "ok"
+                        or payload.get("service") != "portforge-lab"
+                        or payload.get("version") != EXPECTED_VERSION):
+                    raise RuntimeError("unexpected health response or version mismatch")
+            print("Health OK: local PORTFORGE service is responding.")
+            return
+        except Exception as exc:
+            last_error = exc
+            if attempt + 1 < retries:
+                time.sleep(delay)
+    raise SystemExit(f"Health check failed: {last_error}")
 
 
 def main():

@@ -138,6 +138,12 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    host = "0.0.0.0"
-    port = int(os.environ.get("PORTFORGE_PORT", "8080"))
+    host = os.environ.get("PORTFORGE_HOST", "127.0.0.1")
+    raw_port = os.environ.get("PORTFORGE_PORT", "8080")
+    try:
+        port = int(raw_port)
+    except ValueError:
+        raise SystemExit("PORTFORGE_PORT must be an integer")
+    if not 1 <= port <= 65535:
+        raise SystemExit("PORTFORGE_PORT must be between 1 and 65535")
     ThreadingHTTPServer((host, port), Handler).serve_forever()

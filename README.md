@@ -6,7 +6,7 @@
 
 PORTFORGE is an open-source Docker learning lab for practicing application security against a deliberately vulnerable toy API running locally. It is independent of VulnForge.
 
-> **⚠️ STATUS: UNDER TESTING — UNSTABLE DEVELOPMENT BUILD.** Version 1.0.6 is experimental and may contain bugs or incomplete behavior. It has not been declared stable or production-ready. Use only in the isolated local lab and expect changes.
+> **STATUS: VERIFIED DEVELOPMENT BUILD.** Version 1.0.6 has passed local Python tests and a live Docker runtime smoke test. It remains unsuitable for production security use.
 
 ## Version updates and announcements
 

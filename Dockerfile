@@ -5,4 +5,6 @@ COPY portforge/app.py /app/app.py
 RUN adduser -D -H -u 10001 labuser
 USER labuser
 EXPOSE 8080
+HEALTHCHECK --interval=5s --timeout=3s --start-period=2s --retries=10 \
+  CMD ["python", "-c", "import urllib.request; r=urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2); raise SystemExit(0 if r.status == 200 else 1)"]
 CMD ["python", "/app/app.py"]

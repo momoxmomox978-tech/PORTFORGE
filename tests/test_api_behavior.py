@@ -7,6 +7,7 @@ import unittest
 from http.client import HTTPConnection
 from pathlib import Path
 from http.server import ThreadingHTTPServer
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("portforge_app", ROOT / "portforge" / "app.py")
@@ -79,9 +80,13 @@ class ApiBehaviorTests(unittest.TestCase):
         self.assertEqual(self.request("/secure/records/999", user="trainee")["status"], 404)
 
     def test_invalid_record_ids_are_rejected(self):
-        for record_id in ("0", "-1", "1.2", "abc", "%EF%BC%91%EF%BC%92", "12345678901"):
+        for record_id in ("0", "-1", "1.2", "abc", "12345678901"):
             with self.subTest(record_id=record_id):
                 self.assertEqual(self.request(f"/secure/records/{record_id}", user="trainee")["status"], 400)
+        for record_id in ("１２", "٢"):
+            with self.subTest(record_id=record_id):
+                encoded = quote(record_id, safe="")
+                self.assertEqual(self.request(f"/secure/records/{encoded}", user="trainee")["status"], 400)
 
     def test_query_string_does_not_change_route_resolution(self):
         result = self.request("/health?probe=1")
