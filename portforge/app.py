@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PORTFORGE training service: a deliberately flawed, local-only toy API."""
+"""PORTFORGE local training API with vulnerable and fixed access-control examples."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -13,7 +13,7 @@ RECORDS = {
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "PORTFORGE-Lab/1.0"
+    server_version = "PORTFORGE-Lab/1.1"
 
     def send_json(self, status, payload):
         body = json.dumps(payload).encode("utf-8")
@@ -21,41 +21,63 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(body)
 
     def do_GET(self):
         path = urlparse(self.path).path
+        if path == "/health":
+            self.send_json(200, {"status": "ok", "service": "portforge-lab"})
+            return
         if path == "/":
             self.send_json(200, {
                 "project": "PORTFORGE",
-                "version": "1.0.0",
+                "version": "1.0.1-dev",
                 "level": "Intermediate",
-                "challenge": "Record access control",
-                "hint": "The records API uses numeric identifiers. Compare the sample record with nearby IDs.",
+                "challenge": "Broken object-level authorization",
+                "routes": {
+                    "vulnerable_example": "/api/records/1",
+                    "fixed_example": "/secure/records/1"
+                },
+                "identity_header": "X-Lab-User (training identity only)",
                 "scope": "This container only. Do not test other hosts or ports."
             })
             return
         if path.startswith("/api/records/"):
-            try:
-                record_id = int(path.rsplit("/", 1)[1])
-            except ValueError:
-                self.send_json(400, {"error": "record ID must be numeric"})
-                return
-            record = RECORDS.get(record_id)
-            if record is None:
-                self.send_json(404, {"error": "record not found"})
-                return
-            # Intentional training flaw: authorization is not checked per record.
-            self.send_json(200, record)
+            self._get_record(path, enforce_owner=False)
+            return
+        if path.startswith("/secure/records/"):
+            self._get_record(path, enforce_owner=True)
             return
         self.send_json(404, {"error": "not found"})
+
+    def _get_record(self, path, enforce_owner):
+        try:
+            record_id = int(path.rsplit("/", 1)[1])
+        except ValueError:
+            self.send_json(400, {"error": "record ID must be numeric"})
+            return
+        record = RECORDS.get(record_id)
+        if record is None:
+            self.send_json(404, {"error": "record not found"})
+            return
+        if enforce_owner:
+            # Defensive example: check authorization on every object request.
+            lab_user = self.headers.get("X-Lab-User", "")
+            if not lab_user or lab_user != record["owner"]:
+                self.send_json(403, {"error": "forbidden", "lesson": "object ownership must be checked"})
+                return
+        else:
+            # Intentional local training flaw: object ownership is not checked.
+            pass
+        self.send_json(200, record)
 
     def log_message(self, fmt, *args):
         print("%s - %s" % (self.address_string(), fmt % args), flush=True)
 
 
 if __name__ == "__main__":
-    host = "0.0.0.0"  # Container interface only; Docker publishes loopback on the host.
+    host = "0.0.0.0"  # Container interface only; host publication is loopback-only.
     port = int(os.environ.get("PORTFORGE_PORT", "8080"))
     ThreadingHTTPServer((host, port), Handler).serve_forever()
