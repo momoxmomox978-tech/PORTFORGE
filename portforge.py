@@ -45,6 +45,36 @@ def validate_compose_config(config):
     return True
 
 
+def validate_runtime_inspect(data):
+    """Fail closed if the running container differs from the lab isolation policy."""
+    if data.get("State", {}).get("Running") is not True:
+        raise ValueError("container is not running")
+    host = data.get("HostConfig", {})
+    if host.get("Privileged") is not False:
+        raise ValueError("container must not be privileged")
+    if host.get("ReadonlyRootfs") is not True:
+        raise ValueError("container root filesystem is not read-only")
+    if "ALL" not in (host.get("CapDrop") or []):
+        raise ValueError("runtime did not drop all Linux capabilities")
+    if "no-new-privileges:true" not in (host.get("SecurityOpt") or []):
+        raise ValueError("runtime no-new-privileges is not enabled")
+    if host.get("NetworkMode") == "host":
+        raise ValueError("runtime host networking is forbidden")
+    if host.get("Binds") or data.get("Mounts"):
+        raise ValueError("runtime host mounts are forbidden")
+
+    bindings = data.get("NetworkSettings", {}).get("Ports", {}).get("8080/tcp", [])
+    if len(bindings) != 1:
+        raise ValueError("expected exactly one published TCP binding")
+    binding = bindings[0]
+    if binding.get("HostIp") != EXPECTED_HOST or binding.get("HostPort") != EXPECTED_PORT:
+        raise ValueError("published port is not loopback-only on 8080")
+    published = data.get("NetworkSettings", {}).get("Ports", {})
+    if set(published) != {"8080/tcp"}:
+        raise ValueError("unexpected additional published container ports")
+    return True
+
+
 def validate_compose():
     result = run(["docker", "compose", "-f", str(COMPOSE),
                   "config", "--format", "json"], capture=True)
@@ -66,13 +96,11 @@ def verify_runtime():
         raise SystemExit("Runtime check failed: Docker did not return a container ID.")
     inspected = run(["docker", "inspect", container_id], capture=True)
     data = json.loads(inspected.stdout)[0]
-    bindings = data.get("NetworkSettings", {}).get("Ports", {}).get("8080/tcp", [])
-    if len(bindings) != 1:
-        raise SystemExit("Runtime check failed: expected exactly one published TCP binding.")
-    binding = bindings[0]
-    if binding.get("HostIp") != EXPECTED_HOST or binding.get("HostPort") != EXPECTED_PORT:
-        raise SystemExit("Runtime check failed: published port is not loopback-only on 8080.")
-    print("Runtime OK: one running container and one loopback-only published port.")
+    try:
+        validate_runtime_inspect(data)
+    except ValueError as exc:
+        raise SystemExit(f"Runtime check failed: {exc}") from exc
+    print("Runtime OK: isolation settings and the single loopback-only port are verified.")
 
 
 def check_health():
