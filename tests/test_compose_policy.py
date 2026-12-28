@@ -58,6 +58,42 @@ class ComposePolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_compose_config(cfg)
 
+    def test_rejects_host_ipc_namespace(self):
+        cfg = config()
+        cfg["services"]["lab"]["ipc"] = "host"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_host_uts_namespace(self):
+        cfg = config()
+        cfg["services"]["lab"]["uts"] = "host"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_host_user_namespace(self):
+        cfg = config()
+        cfg["services"]["lab"]["userns_mode"] = "host"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_host_cgroup_namespace(self):
+        cfg = config()
+        cfg["services"]["lab"]["cgroupns"] = "host"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_device_cgroup_rules(self):
+        cfg = config()
+        cfg["services"]["lab"]["device_cgroup_rules"] = ["c 1:3 rwm"]
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_gpu_requests(self):
+        cfg = config()
+        cfg["services"]["lab"]["gpus"] = "all"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
     def test_rejects_device_passthrough(self):
         cfg = config()
         cfg["services"]["lab"]["devices"] = ["/dev/sda:/dev/sda"]
@@ -93,6 +129,48 @@ class ComposePolicyTests(unittest.TestCase):
     def test_runtime_rejects_extra_hostconfig_tmpfs(self):
         data = runtime_inspect()
         data["HostConfig"]["Tmpfs"]["/var/tmp"] = ""
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_host_pid_namespace(self):
+        data = runtime_inspect()
+        data["HostConfig"]["PidMode"] = "host"
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_host_ipc_namespace(self):
+        data = runtime_inspect()
+        data["HostConfig"]["IpcMode"] = "host"
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_host_uts_namespace(self):
+        data = runtime_inspect()
+        data["HostConfig"]["UTSMode"] = "host"
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_host_user_namespace(self):
+        data = runtime_inspect()
+        data["HostConfig"]["UsernsMode"] = "host"
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_host_cgroup_namespace(self):
+        data = runtime_inspect()
+        data["HostConfig"]["CgroupnsMode"] = "host"
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_device_passthrough(self):
+        data = runtime_inspect()
+        data["HostConfig"]["Devices"] = [{"PathOnHost": "/dev/example"}]
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_gpu_requests(self):
+        data = runtime_inspect()
+        data["HostConfig"]["DeviceRequests"] = [{"Driver": "nvidia"}]
         with self.assertRaises(ValueError):
             validate_runtime_inspect(data)
 
