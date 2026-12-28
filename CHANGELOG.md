@@ -20,7 +20,7 @@ This file is the project's version-by-version change log. New entries are added 
 - Extend source and policy tests for resource limits and Docker healthcheck configuration.
 - Keep the lab bound to the single loopback-only published port `127.0.0.1:8080`.
 
-**Verification:** A GitHub Actions run passed compilation, Python tests, Compose policy validation, and image build for an earlier 1.0.6 commit. That run did not include a live Docker runtime smoke-test step. The namespace/device isolation changes passed GitHub Actions including a live Docker runtime smoke test. The latest resource-limit and base-image changes are awaiting their own CI result.
+**Verification:** GitHub Actions run [#111](https://github.com/momoxmomox978-tech/PORTFORGE/actions/runs/52403625421) passed for commit `7f6ad61f952a5ed8f70494c11180880b11a2c6ab`. The run completed Python compilation, the full unit-test suite, Compose policy validation, container image build, and the live Docker runtime smoke test. This verifies that exact development commit in CI; it does not make the experimental branch a stable release or a production-security certification.
 
 ## v1.0.5 — Stable release
 
