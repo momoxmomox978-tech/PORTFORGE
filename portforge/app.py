@@ -13,6 +13,17 @@ RECORDS = {
     1: {"id": 1, "owner": "trainee", "note": "Welcome to the records exercise."},
     2: {"id": 2, "owner": "instructor", "note": "Restricted training record", "flag": FLAG},
 }
+CHALLENGES = [
+    {
+        "id": "bola-01",
+        "title": "Broken Object-Level Authorization",
+        "difficulty": "Intermediate",
+        "objective": "Understand why every object request needs an ownership check.",
+        "vulnerable_route": "/api/records/{id}",
+        "defensive_route": "/secure/records/{id}",
+        "status": "available",
+    }
+]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -45,6 +56,8 @@ class Handler(BaseHTTPRequestHandler):
             route = "health"
         elif path == "/":
             route = "metadata"
+        elif path == "/api/challenges":
+            route = "challenge_catalog"
         elif path.startswith("/api/records/"):
             route = "vulnerable_record"
         elif path.startswith("/secure/records/"):
@@ -73,12 +86,16 @@ class Handler(BaseHTTPRequestHandler):
                 "level": "Intermediate",
                 "challenge": "Broken object-level authorization",
                 "routes": {
+                    "challenge_catalog": "/api/challenges",
                     "vulnerable_example": "/api/records/1",
                     "fixed_example": "/secure/records/1"
                 },
                 "identity_header": "X-Lab-User (training identity only)",
                 "scope": "This container only. Do not test other hosts or ports."
             })
+            return
+        if path == "/api/challenges":
+            self.send_json(200, {"count": len(CHALLENGES), "challenges": CHALLENGES})
             return
         if path.startswith("/api/records/"):
             self._get_record(path, enforce_owner=False)
