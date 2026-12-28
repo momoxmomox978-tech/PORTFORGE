@@ -38,6 +38,32 @@ class ComposePolicyTests(unittest.TestCase):
     def test_accepts_expected_config(self):
         self.assertTrue(validate_compose_config(config()))
 
+    def test_rejects_non_mapping_compose_config(self):
+        with self.assertRaises(ValueError):
+            validate_compose_config([])
+
+    def test_rejects_non_mapping_service(self):
+        with self.assertRaises(ValueError):
+            validate_compose_config({"services": {"lab": []}})
+
+    def test_rejects_malformed_port_mapping(self):
+        cfg = config()
+        cfg["services"]["lab"]["ports"] = ["127.0.0.1:8080:8080"]
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_non_numeric_cpu_limit_cleanly(self):
+        cfg = config()
+        cfg["services"]["lab"]["cpus"] = "unlimited"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_host_network_case_insensitively(self):
+        cfg = config()
+        cfg["services"]["lab"]["network_mode"] = "HOST"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
     def test_rejects_extra_port(self):
         cfg = config()
         cfg["services"]["lab"]["ports"].append(dict(cfg["services"]["lab"]["ports"][0]))
