@@ -42,6 +42,12 @@ def validate_compose_config(config):
             or item.get("host_ip") != EXPECTED_HOST
             or item.get("protocol", "tcp") != "tcp"):
         raise ValueError("expected TCP 127.0.0.1:8080 -> container:8080")
+    if service.get("pids_limit") != 128:
+        raise ValueError("container PID limit must be 128")
+    if str(service.get("mem_limit", "")).lower() not in {"256m", "268435456"}:
+        raise ValueError("container memory limit must be 256 MiB")
+    if float(service.get("cpus", 0)) != 1.0:
+        raise ValueError("container CPU limit must be 1.0")
     if service.get("read_only") is not True:
         raise ValueError("container root filesystem must be read-only")
     if service.get("tmpfs") != ["/tmp"]:
@@ -62,6 +68,12 @@ def validate_runtime_inspect(data):
         raise ValueError("container must not be privileged")
     if host.get("ReadonlyRootfs") is not True:
         raise ValueError("container root filesystem is not read-only")
+    if host.get("PidsLimit") != 128:
+        raise ValueError("runtime PID limit must be 128")
+    if host.get("Memory") != 268435456:
+        raise ValueError("runtime memory limit must be 256 MiB")
+    if host.get("NanoCpus") != 1000000000:
+        raise ValueError("runtime CPU limit must be 1.0")
     if "ALL" not in (host.get("CapDrop") or []):
         raise ValueError("runtime did not drop all Linux capabilities")
     if "no-new-privileges:true" not in (host.get("SecurityOpt") or []):
@@ -145,7 +157,7 @@ def verify_runtime():
     print("Runtime OK: non-root user, isolation settings, and one loopback-only port verified.")
 
 
-def check_health(retries=10, delay=0.25):
+def check_health(retries=30, delay=0.5):
     last_error = None
     for attempt in range(retries):
         try:
