@@ -33,6 +33,8 @@ Follow the [CHANGELOG](CHANGELOG.md) for the version-by-version history. Publish
 ## Features
 - Exactly one published TCP port: `127.0.0.1:8080`.
 - Intermediate BOLA/IDOR challenge with vulnerable and defensive routes.
+- New `/api/challenges` catalog endpoint describing available exercises, learning objectives, difficulty, and vulnerable/fixed route pairs.
+- Root metadata advertises the challenge catalog, and privacy-conscious audit logs classify catalog requests separately.
 - Health endpoint, version reporting, and runtime verifier for actual Docker isolation settings.
 - Non-root container, read-only root filesystem, dropped capabilities, no-new-privileges.
 - Container resource ceilings: 128 processes, 256 MiB memory, and 1 CPU.
@@ -66,6 +68,7 @@ python portforge.py down
 ## Challenge: broken object-level authorization
 - `/api/records/<id>` is the intentionally vulnerable teaching route.
 - `/secure/records/<id>` demonstrates a per-record ownership check.
+- `/api/challenges` lists available local exercises and their learning objectives.
 - `/health` reports local service status and version.
 - `/` returns lab metadata and the current version.
 
