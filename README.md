@@ -6,7 +6,7 @@
 
 PORTFORGE is an open-source Docker learning lab for practicing application security against a deliberately vulnerable toy API running locally. It is independent of VulnForge.
 
-> **Status:** v1.0.5 development build. CI checks Python compilation, unit tests, Compose policy, and image build. A real Docker runtime smoke test is still required on a machine with Docker installed.
+> **Status:** v1.0.5 development build. CI checks Python compilation, unit tests, Compose policy, and image build. The repair branch adds strict tmpfs and runtime namespace checks, plus a CI Docker runtime smoke test. The branch is not considered verified until that workflow passes.
 
 ## What's new in 1.0.5
 - Response audit events are emitted even when a client disconnects during response-body delivery.
