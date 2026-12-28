@@ -20,7 +20,7 @@ class Handler(BaseHTTPRequestHandler):
     sys_version = ""
 
     def send_json(self, status, payload):
-        body = json.dumps(payload).encode("utf-8")
+        body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
         request_id = uuid4().hex
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -31,7 +31,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
-        self.send_header("Allow", "GET")
+        if status == 405:
+            self.send_header("Allow", "GET")
         self.end_headers()
         try:
             self.wfile.write(body)
@@ -90,11 +91,14 @@ class Handler(BaseHTTPRequestHandler):
     def _method_not_allowed(self):
         self.send_json(405, {"error": "method not allowed", "allowed": ["GET"]})
 
+    do_HEAD = _method_not_allowed
     do_POST = _method_not_allowed
     do_PUT = _method_not_allowed
     do_PATCH = _method_not_allowed
     do_DELETE = _method_not_allowed
     do_OPTIONS = _method_not_allowed
+    do_TRACE = _method_not_allowed
+    do_CONNECT = _method_not_allowed
 
     def _get_record(self, path, enforce_owner):
         raw_id = path.rsplit("/", 1)[1]
