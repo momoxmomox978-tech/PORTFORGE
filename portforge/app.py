@@ -28,8 +28,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+        self.send_header("Allow", "GET")
         self.end_headers()
-        # Record the response even if the client disconnects while the body is being sent.
         try:
             self.wfile.write(body)
         finally:
@@ -47,7 +47,6 @@ class Handler(BaseHTTPRequestHandler):
             route = "secure_record"
         else:
             route = "unmatched"
-        # Deliberately omit client IP, headers, identity, query strings, IDs and response data.
         event = {
             "event": "api_response",
             "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -84,9 +83,17 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_json(404, {"error": "not found"})
 
+    def _method_not_allowed(self):
+        self.send_json(405, {"error": "method not allowed", "allowed": ["GET"]})
+
+    do_POST = _method_not_allowed
+    do_PUT = _method_not_allowed
+    do_PATCH = _method_not_allowed
+    do_DELETE = _method_not_allowed
+    do_OPTIONS = _method_not_allowed
+
     def _get_record(self, path, enforce_owner):
         raw_id = path.rsplit("/", 1)[1]
-        # Bound the input before int() to avoid oversized-decimal conversion failures.
         if len(raw_id) > 10 or not raw_id.isascii() or not raw_id.isdecimal():
             self.send_json(400, {"error": "record ID must be a positive integer"})
             return
@@ -99,22 +106,17 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {"error": "record not found"})
             return
         if enforce_owner:
-            # Defensive example: check authorization on every object request.
             lab_user = self.headers.get("X-Lab-User", "")
             if not lab_user or lab_user != record["owner"]:
                 self.send_json(403, {"error": "forbidden", "lesson": "object ownership must be checked"})
                 return
-        else:
-            # Intentional local training flaw: object ownership is not checked.
-            pass
         self.send_json(200, record)
 
     def log_message(self, fmt, *args):
-        # Avoid default access logs, which include raw request targets and query strings.
         return
 
 
 if __name__ == "__main__":
-    host = "0.0.0.0"  # Container interface only; host publication is loopback-only.
+    host = "0.0.0.0"
     port = int(os.environ.get("PORTFORGE_PORT", "8080"))
     ThreadingHTTPServer((host, port), Handler).serve_forever()
