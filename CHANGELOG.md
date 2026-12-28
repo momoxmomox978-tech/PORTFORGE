@@ -18,12 +18,16 @@ This file is the project's version-by-version change log. New entries are added 
 
 **Verification:** GitHub Actions run [#52384106112](https://github.com/momoxmomox978-tech/PORTFORGE/actions/runs/52384106112) passed compilation, unit tests, Compose policy validation, and Docker image build for commit `dea9fca64e860990b13fe18673b4627b3e0bf75b`. A live Docker runtime verification has not yet been confirmed; therefore v1.0.6 is not declared stable.
 
-## v1.0.5
+## v1.0.5 — Stable release
+
+**Status:** Stable release for the local educational lab.
 
 - Strengthen runtime verification of the non-root container user, unexpected mounts, and Docker port bindings.
 - Improve health verification by checking the service identity and exact expected version.
 - Improve handling and auditing of unsupported HTTP methods.
 - Expand Compose policy checks for host namespaces and device passthrough.
+
+**Verification:** GitHub Actions run [#52383107934](https://github.com/momoxmomox978-tech/PORTFORGE/actions/runs/52383107934) passed Python compilation, unit tests, Compose policy validation, and container image build for commit `a7ede48254c054db0b7125a7f2524dd39ca44689`. This CI run did not perform a live Docker runtime smoke test. Stable here describes the v1.0.5 project release for local educational use; it is not a production-security certification.
 
 ## v1.0.0–v1.0.4
 
