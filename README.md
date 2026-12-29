@@ -95,6 +95,10 @@ python -m unittest discover -s tests -v
 MIT licensed. See [LICENSE](LICENSE), [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md). Use this deliberately vulnerable lab only on your own machine. Never expose it to the internet or shared networks.
 
 
+## Additional learning resources
+
+See [the learning ecosystem guide](docs/ECOSYSTEM.md) for independent training applications and defensive tools. These resources are not bundled with PORTFORGE.
+
 ## Help PORTFORGE continue
 
 PORTFORGE is an independent open-source learning project. Community support helps the developer maintain compatibility, review reports, improve documentation, fix defects, and prepare future releases.
