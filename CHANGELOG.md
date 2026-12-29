@@ -1,5 +1,14 @@
 # PORTFORGE version history
 
+## v1.0.7 — Documentation update
+
+**Status:** Documentation update — no application code or container behavior changed.
+
+- Add a structured learning path for the BOLA/IDOR exercise, including trusted identity, per-object authorization, defensive testing, privacy-conscious logging, and local-only safety boundaries.
+- Link the learning path from the main README so beginners can find the defensive explanation before running the lab.
+
+**Verification:** Reviewed documentation links and checked that commands match the repository README. This is a documentation update, not a new application binary or security certification.
+
 This file is the project's version-by-version change log. New entries are added as changes are verified and committed.
 
 > **Current development status:** v1.0.6 is a verified development build. A successful local Docker runtime smoke test confirms this lab configuration; it is not production-security certification.
