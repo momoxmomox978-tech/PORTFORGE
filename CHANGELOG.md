@@ -12,6 +12,9 @@ This file is the project's version-by-version change log. New entries are added 
 - Return consistent JSON `405 Method Not Allowed` responses for unsupported methods.
 - Keep the `Allow: GET` header limited to method-not-allowed responses.
 - Return a bodyless `HEAD` response while retaining security headers and request correlation.
+- Add the `/api/challenges` catalog with challenge IDs, titles, difficulty, learning objectives, and vulnerable/defensive route references.
+- Advertise the challenge catalog in root metadata and classify catalog access separately in privacy-conscious audit events.
+- Add regression tests for catalog content, metadata discovery, and audit classification.
 - Require exactly one `/tmp` tmpfs mount in Compose policy and runtime inspection.
 - Expand API regression coverage for health and metadata, ownership checks, invalid IDs, query strings, response headers, unique request IDs, bodyless HEAD, unsupported methods, and unknown routes.
 - Extend runtime regression tests for tmpfs policy, host namespace rejection (PID, IPC, UTS, user, cgroup), and device/GPU passthrough rejection.
@@ -20,7 +23,7 @@ This file is the project's version-by-version change log. New entries are added 
 - Extend source and policy tests for resource limits and Docker healthcheck configuration.
 - Keep the lab bound to the single loopback-only published port `127.0.0.1:8080`.
 
-**Verification:** GitHub Actions run [#111](https://github.com/momoxmomox978-tech/PORTFORGE/actions/runs/52403625421) passed for commit `7f6ad61f952a5ed8f70494c11180880b11a2c6ab`. The run completed Python compilation, the full unit-test suite, Compose policy validation, container image build, and the live Docker runtime smoke test. This verifies that exact development commit in CI; it does not make the experimental branch a stable release or a production-security certification.
+**Verification:** GitHub Actions run [#149](https://github.com/momoxmomox978-tech/PORTFORGE/actions/runs/52410513661) passed for commit `c426aa8534e877479193123ae6a2fc0f5e328dc0`. The run completed Python compilation, the full unit-test suite, Compose policy validation, container image build, and the live Docker runtime smoke test. Earlier feature commits were also checked successfully in runs [#147](https://github.com/momoxmomox978-tech/PORTFORGE/actions/runs/52410486735) and [#148](https://github.com/momoxmomox978-tech/PORTFORGE/actions/runs/52410501588). This verifies the exact documented commit in CI; it does not make the experimental branch a stable release or a production-security certification.
 
 ## v1.0.5 — Stable release
 
