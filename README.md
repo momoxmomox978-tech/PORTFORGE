@@ -29,6 +29,10 @@ Follow the [CHANGELOG](CHANGELOG.md) for the version-by-version history. Publish
 - Runtime verification checks Docker's actual `HostConfig.PortBindings`.
 - Compose policy rejects host namespaces and device passthrough.
 
+## Learning path
+
+A new [defensive BOLA learning path](docs/LEARNING-PATH.md) explains the exercise scope, the vulnerable and defensive examples, safe local setup, and practical remediation principles.
+
 ## Features
 - Exactly one published TCP port: `127.0.0.1:8080`.
 - Intermediate BOLA/IDOR challenge with vulnerable and defensive routes.
