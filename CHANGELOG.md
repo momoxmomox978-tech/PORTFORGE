@@ -1,5 +1,19 @@
 # PORTFORGE version history
 
+## v1.0.8 — Documentation and community support update
+
+**Status:** Documentation update — no application code, API behavior, or container configuration changed.
+
+**Developer:** Anas Khashan
+
+- Add a community support guide explaining non-financial ways to help PORTFORGE continue.
+- Clarify that no official donation or payment method is currently published.
+- Add a curated learning ecosystem page for independent training resources and defensive tools.
+- Link the new guides from the main README.
+
+**Verification:** Reviewed the new documentation links and checked that the guidance preserves the project's local-only and authorized-use boundaries. This is a documentation update, not a new application binary or security certification.
+
+
 ## v1.0.7 — Documentation update
 
 **Status:** Documentation update — no application code or container behavior changed.
