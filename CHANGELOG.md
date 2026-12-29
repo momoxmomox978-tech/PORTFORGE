@@ -4,6 +4,8 @@
 
 **Status:** Documentation update — no application code or container behavior changed.
 
+**Developer:** Anas Khashan
+
 - Add a structured learning path for the BOLA/IDOR exercise, including trusted identity, per-object authorization, defensive testing, privacy-conscious logging, and local-only safety boundaries.
 - Link the learning path from the main README so beginners can find the defensive explanation before running the lab.
 
@@ -15,7 +17,9 @@ This file is the project's version-by-version change log. New entries are added 
 
 ## v1.0.6 — Under testing
 
-**Status:** Verified development build — not for production use.
+**Status: VERIFIED DEVELOPMENT BUILD — NOT STABLE.** The recorded checks support a verified development build only; this entry does not claim stable-release status or production readiness.
+
+**Developer:** Anas Khashan
 
 - Add server-generated `X-Request-ID` response headers and correlate them with structured API audit events.
 - Return consistent JSON `405 Method Not Allowed` responses for unsupported methods.
@@ -32,6 +36,8 @@ This file is the project's version-by-version change log. New entries are added 
 
 **Status:** Stable release for the local educational lab.
 
+**Developer:** Anas Khashan
+
 - Strengthen runtime verification of the non-root container user, unexpected mounts, and Docker port bindings.
 - Improve health verification by checking the service identity and exact expected version.
 - Improve handling and auditing of unsupported HTTP methods.
@@ -40,6 +46,8 @@ This file is the project's version-by-version change log. New entries are added 
 **Verification:** GitHub Actions run [#52383107934](https://github.com/momoxmomox978-tech/PORTFORGE/actions/runs/52383107934) passed Python compilation, unit tests, Compose policy validation, and container image build for commit `a7ede48254c054db0b7125a7f2524dd39ca44689`. This CI run did not perform a live Docker runtime smoke test. Stable here describes the v1.0.5 project release for local educational use; it is not a production-security certification.
 
 ## v1.0.0–v1.0.4
+
+**Developer:** Anas Khashan (project history attribution; individual per-version notes are not reconstructed).
 
 Earlier development versions. Their detailed, verified per-version change notes have not yet been reconstructed in this file. Consult the repository's [tags](https://github.com/momoxmomox978-tech/PORTFORGE/tags), [commit history](https://github.com/momoxmomox978-tech/PORTFORGE/commits/main), and [GitHub Releases](https://github.com/momoxmomox978-tech/PORTFORGE/releases) for available historical records.
 
