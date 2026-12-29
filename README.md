@@ -1,12 +1,14 @@
 # PORTFORGE — Intermediate Local Security Lab
 
-**Current version:** v1.0.6 (experimental) · **[Version history](CHANGELOG.md)** · **[GitHub Releases](https://github.com/momoxmomox978-tech/PORTFORGE/releases)** · **[Git tags](https://github.com/momoxmomox978-tech/PORTFORGE/tags)** · **[Official Telegram](https://t.me/VulnForge_Official)**
+**Current version:** v1.0.6 (verified development build — not stable) · **[Version history](CHANGELOG.md)** · **[GitHub Releases](https://github.com/momoxmomox978-tech/PORTFORGE/releases)** · **[Git tags](https://github.com/momoxmomox978-tech/PORTFORGE/tags)** · **[Official Telegram](https://t.me/VulnForge_Official)**
 
 **One Port. One Target. One Flag.**
 
 PORTFORGE is an open-source Docker learning lab for practicing application security against a deliberately vulnerable toy API running locally. It is independent of VulnForge.
 
-> **STATUS: VERIFIED DEVELOPMENT BUILD.** Version 1.0.6 has passed local Python tests and a live Docker runtime smoke test. It remains unsuitable for production security use.
+> **STATUS: VERIFIED DEVELOPMENT BUILD — NOT A STABLE RELEASE.** Version 1.0.6 has passed local Python tests and a live Docker runtime smoke test. It remains unsuitable for production security use.
+
+**Developer:** Anas Khashan
 
 ## Version updates and announcements
 
