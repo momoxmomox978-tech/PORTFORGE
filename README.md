@@ -93,3 +93,17 @@ python -m unittest discover -s tests -v
 
 ## Open source and safety
 MIT licensed. See [LICENSE](LICENSE), [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md). Use this deliberately vulnerable lab only on your own machine. Never expose it to the internet or shared networks.
+
+
+## Help PORTFORGE continue
+
+PORTFORGE is an independent open-source learning project. Community support helps the developer maintain compatibility, review reports, improve documentation, fix defects, and prepare future releases.
+
+You can help without making a payment:
+- Star the [GitHub repository](https://github.com/momoxmomox978-tech/PORTFORGE) to help others discover it.
+- Report reproducible bugs through [GitHub Issues](https://github.com/momoxmomox978-tech/PORTFORGE/issues).
+- Improve guides, translations, examples, or tests through a contribution.
+- Share the project with learners who will use it responsibly.
+- Follow release announcements on the [official Telegram channel](https://t.me/VulnForge_Official).
+
+There is currently no official donation or payment link listed here. Do not send money to accounts claiming to represent PORTFORGE unless the project owner publishes and verifies an official method.
