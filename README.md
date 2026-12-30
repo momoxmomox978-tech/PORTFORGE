@@ -1,12 +1,12 @@
 # PORTFORGE — Intermediate Local Security Lab
 
-**Current version:** v1.0.6 (verified development build — not stable) · **[Version history](CHANGELOG.md)** · **[GitHub Releases](https://github.com/momoxmomox978-tech/PORTFORGE/releases)** · **[Git tags](https://github.com/momoxmomox978-tech/PORTFORGE/tags)** · **[Official Telegram](https://t.me/VulnForge_Official)**
+**Latest project update:** v1.0.8 (documentation and community update) · **Stable application baseline:** v1.0.6 · **[Version history](CHANGELOG.md)** · **[GitHub Releases](https://github.com/momoxmomox978-tech/PORTFORGE/releases)** · **[Git tags](https://github.com/momoxmomox978-tech/PORTFORGE/tags)** · **[Official Telegram](https://t.me/VulnForge_Official)**
 
 **One Port. One Target. One Flag.**
 
 PORTFORGE is an open-source Docker learning lab for practicing application security against a deliberately vulnerable toy API running locally. It is independent of VulnForge.
 
-> **STATUS: VERIFIED DEVELOPMENT BUILD — NOT A STABLE RELEASE.** Version 1.0.6 has passed local Python tests and a live Docker runtime smoke test. It remains unsuitable for production security use.
+> **STATUS: STABLE LOCAL-EDUCATION BASELINE — v1.0.6.** The application baseline passed Python compilation, automated tests, Compose policy validation, container image build, and a live Docker runtime smoke test in GitHub Actions. This is not production-security certification.
 
 **Developer:** Anas Khashan
 
@@ -14,7 +14,11 @@ PORTFORGE is an open-source Docker learning lab for practicing application secur
 
 Follow the [CHANGELOG](CHANGELOG.md) for the version-by-version history. Published releases and their source archives are listed on [GitHub Releases](https://github.com/momoxmomox978-tech/PORTFORGE/releases); version tags are listed separately under [GitHub Tags](https://github.com/momoxmomox978-tech/PORTFORGE/tags). Development commits and automated checks are available through [commit history](https://github.com/momoxmomox978-tech/PORTFORGE/commits) and [GitHub Actions](https://github.com/momoxmomox978-tech/PORTFORGE/actions).
 
-## What's new in 1.0.6
+## Current verified application baseline: 1.0.6
+
+The application and container image remain at v1.0.6. Versions v1.0.7 and v1.0.8 are documentation/community updates and do not change runtime code. The latest main-branch CI run passed all five verification gates, including a live Docker runtime smoke test. See the verification score methodology in CHANGELOG.md.
+
+## What's included in 1.0.6
 - Adds a server-generated `X-Request-ID` response header to each JSON response and correlates it with the matching audit event.
 - Explicitly returns JSON 405 responses for unsupported HTTP methods; the `Allow: GET` header is now limited to 405 responses.
 - Runtime verification now requires exactly one `/tmp` tmpfs mount in both Compose configuration and Docker's inspected runtime settings.
@@ -84,6 +88,13 @@ The only host publication is `127.0.0.1:8080 -> container:8080/tcp`. Startup rej
 Official channel: https://t.me/VulnForge_Official
 
 This is the only Telegram channel officially announced by the project owner. Any other channel not explicitly announced by the project owner is unofficial. Verify announcements through this official channel.
+
+## Verification status
+
+- Application baseline: **v1.0.6 — Stable for local educational use**.
+- Latest main-branch CI: **passed** (compile, Python tests, Compose policy, image build, Docker runtime smoke test).
+- Verification score: **100% of the five defined CI gates passed**. This is a test-gate result, not a probability of being bug-free.
+- Versions v1.0.7 and v1.0.8 are documentation-only updates; no runtime code changed.
 
 ## Tests
 ```bash
