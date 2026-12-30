@@ -47,6 +47,19 @@ A new [defensive BOLA learning path](docs/LEARNING-PATH.md) explains the exercis
 - Defensive HTTP response headers and strict record-ID validation.
 - Structured privacy-conscious API event logs with request correlation IDs.
 
+## Repository layout
+
+The repository keeps runtime code, tests, and learning material separate:
+
+- `portforge.py` — command-line lifecycle and Docker runtime verification.
+- `portforge/app.py` — local training API.
+- `tests/` — API behavior, security regression, Compose policy, and source-policy tests.
+- `docs/` — learning path, ecosystem references, and project structure notes.
+- `.github/workflows/` — automated verification pipeline.
+- `Dockerfile` and `docker-compose.yml` — isolated local container definition.
+
+See [docs/PROJECT-STRUCTURE.md](docs/PROJECT-STRUCTURE.md) for the file map and maintenance rules.
+
 ## Requirements
 Python 3.10+ and Docker Engine/Desktop with Docker Compose plugin.
 
