@@ -1,8 +1,13 @@
 # PORTFORGE version history
 
+## Verification score methodology
+
+The percentage shown here is a **verification-gate pass rate**, not a statistical probability that software is defect-free and not a security certification. The five gates are: Python compilation, automated Python tests, Docker Compose policy validation, container image build, and live Docker runtime smoke test. A gate counts as passed only when its recorded CI result is successful. Historical releases without enough recorded evidence are marked **N/A**, not assigned a guessed score.
+
 ## v1.0.8 — Documentation and community support update
 
-**Status:** Documentation update — no application code, API behavior, or container configuration changed.
+**Status:** Documentation update — no application code, API behavior, or container configuration changed. It inherits the verified v1.0.6 application baseline.
+**Verification score:** **100% inherited baseline** (all five application CI gates passed on the current main branch).
 
 **Developer:** Anas Khashan
 
@@ -11,27 +16,24 @@
 - Add a curated learning ecosystem page for independent training resources and defensive tools.
 - Link the new guides from the main README.
 
-**Verification:** Reviewed the new documentation links and checked that the guidance preserves the project's local-only and authorized-use boundaries. This is a documentation update, not a new application binary or security certification.
-
+**Verification:** Documentation links reviewed; latest main-branch CI passed all five application gates, including Docker runtime smoke testing.
 
 ## v1.0.7 — Documentation update
 
-**Status:** Documentation update — no application code or container behavior changed.
+**Status:** Documentation update — no application code or container behavior changed. It inherits the verified v1.0.6 application baseline.
+**Verification score:** **100% inherited baseline** (all five application CI gates passed on the current main branch).
 
 **Developer:** Anas Khashan
 
 - Add a structured learning path for the BOLA/IDOR exercise, including trusted identity, per-object authorization, defensive testing, privacy-conscious logging, and local-only safety boundaries.
-- Link the learning path from the main README so beginners can find the defensive explanation before running the lab.
+- Link the learning path from the main README.
 
-**Verification:** Reviewed documentation links and checked that commands match the repository README. This is a documentation update, not a new application binary or security certification.
+**Verification:** Documentation links and setup commands reviewed. No runtime code changed.
 
-This file is the project's version-by-version change log. New entries are added as changes are verified and committed.
+## v1.0.6 — Stable local educational release
 
-> **Current development status:** v1.0.6 is a verified development build. A successful local Docker runtime smoke test confirms this lab configuration; it is not production-security certification.
-
-## v1.0.6 — Under testing
-
-**Status: VERIFIED DEVELOPMENT BUILD — NOT STABLE.** The recorded checks support a verified development build only; this entry does not claim stable-release status or production readiness.
+**Status:** **STABLE** for the isolated local educational lab. Not intended for production or public-network deployment.
+**Verification score:** **100% — 5/5 defined CI gates passed** on the latest main-branch workflow.
 
 **Developer:** Anas Khashan
 
@@ -44,11 +46,12 @@ This file is the project's version-by-version change log. New entries are added 
 - Extend runtime regression tests for tmpfs policy and container isolation.
 - Keep the lab bound to the single loopback-only published port `127.0.0.1:8080`.
 
-**Verification:** Local verification passed 61 Python tests, Compose policy validation, Docker image build, runtime isolation inspection, and health checks for the v1.0.6 development branch.
+**Verification:** GitHub Actions passed Python compilation, automated tests, Compose policy validation, container image build, and live Docker runtime smoke test on the current main branch. The v1.0.6 development branch also has successful CI runs, including recorded runtime verification. This stable label is limited to the local educational configuration; it is not a production-security certification.
 
-## v1.0.5 — Stable release
+## v1.0.5 — Previous stable release
 
-**Status:** Stable release for the local educational lab.
+**Status:** Stable for local educational use; superseded by v1.0.6.
+**Verification score:** **80% — 4/5 historical gates recorded as passed**. The historical CI record did not include a live Docker runtime smoke test.
 
 **Developer:** Anas Khashan
 
@@ -57,13 +60,14 @@ This file is the project's version-by-version change log. New entries are added 
 - Improve handling and auditing of unsupported HTTP methods.
 - Expand Compose policy checks for host namespaces and device passthrough.
 
-**Verification:** GitHub Actions run [#52383107934](https://github.com/momoxmomox978-tech/PORTFORGE/actions/runs/52383107934) passed Python compilation, unit tests, Compose policy validation, and container image build for commit `a7ede48254c054db0b7125a7f2524dd39ca44689`. This CI run did not perform a live Docker runtime smoke test. Stable here describes the v1.0.5 project release for local educational use; it is not a production-security certification.
+**Verification:** The recorded GitHub Actions run passed Python compilation, unit tests, Compose policy validation, and container image build. It did not perform a live Docker runtime smoke test.
 
-## v1.0.0–v1.0.4
+## v1.0.0–v1.0.4 — Earlier development history
 
-**Developer:** Anas Khashan (project history attribution; individual per-version notes are not reconstructed).
+**Status:** Historical development versions; individual stability is **not verified**.
+**Verification score:** **N/A — insufficient per-version test evidence**.
 
-Earlier development versions. Their detailed, verified per-version change notes have not yet been reconstructed in this file. Consult the repository's [tags](https://github.com/momoxmomox978-tech/PORTFORGE/tags), [commit history](https://github.com/momoxmomox978-tech/PORTFORGE/commits/main), and [GitHub Releases](https://github.com/momoxmomox978-tech/PORTFORGE/releases) for available historical records.
+Detailed per-version verification notes have not been reconstructed. Consult the repository tags and commit history for the available historical records.
 
 ---
 
@@ -73,4 +77,4 @@ Earlier development versions. Their detailed, verified per-version change notes 
 - [Git tags](https://github.com/momoxmomox978-tech/PORTFORGE/tags) — version tags.
 - [Commit history](https://github.com/momoxmomox978-tech/PORTFORGE/commits) — development changes.
 - [GitHub Actions](https://github.com/momoxmomox978-tech/PORTFORGE/actions) — automated build and test results.
-- [Official Telegram announcements](https://t.me/VulnForge_Official) — project announcements. This is the Telegram channel announced by the project owner.
+- [Official Telegram announcements](https://t.me/VulnForge_Official) — project announcements.
