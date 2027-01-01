@@ -204,6 +204,112 @@ class ComposePolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_runtime_inspect(data)
 
+    def test_rejects_capability_add(self):
+        cfg = config()
+        cfg["services"]["lab"]["cap_add"] = ["SYS_ADMIN"]
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_unconfined_seccomp(self):
+        cfg = config()
+        cfg["services"]["lab"]["security_opt"] = ["no-new-privileges:true", "seccomp=unconfined"]
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_root_user_in_compose(self):
+        cfg = config()
+        cfg["services"]["lab"]["user"] = "0:0"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_container_network_mode(self):
+        cfg = config()
+        cfg["services"]["lab"]["network_mode"] = "container:other"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_volumes_from(self):
+        cfg = config()
+        cfg["services"]["lab"]["volumes_from"] = ["other"]
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_alternate_runtime(self):
+        cfg = config()
+        cfg["services"]["lab"]["runtime"] = "nvidia"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_host_port_mode(self):
+        cfg = config()
+        cfg["services"]["lab"]["ports"][0]["mode"] = "host"
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_runtime_rejects_capability_add(self):
+        data = runtime_inspect()
+        data["HostConfig"]["CapAdd"] = ["SYS_ADMIN"]
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_unconfined_seccomp(self):
+        data = runtime_inspect()
+        data["HostConfig"]["SecurityOpt"] = ["no-new-privileges:true", "seccomp=unconfined"]
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_root_uid_with_group(self):
+        for value in ("0:1000", "root:1000"):
+            with self.subTest(user=value):
+                data = runtime_inspect()
+                data["Config"]["User"] = value
+                with self.assertRaises(ValueError):
+                    validate_runtime_inspect(data)
+
+    def test_runtime_rejects_host_namespaces(self):
+        for key in ("PidMode", "IpcMode", "UTSMode", "UsernsMode", "CgroupnsMode"):
+            with self.subTest(key=key):
+                data = runtime_inspect()
+                data["HostConfig"][key] = "host"
+                with self.assertRaises(ValueError):
+                    validate_runtime_inspect(data)
+
+    def test_runtime_rejects_container_network_mode(self):
+        data = runtime_inspect()
+        data["HostConfig"]["NetworkMode"] = "container:other"
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_devices_and_requests(self):
+        data = runtime_inspect()
+        data["HostConfig"]["Devices"] = [{"PathOnHost": "/dev/sda"}]
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+        data = runtime_inspect()
+        data["HostConfig"]["DeviceRequests"] = [{}]
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_alternate_runtime(self):
+        data = runtime_inspect()
+        data["HostConfig"]["Runtime"] = "nvidia"
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
+    def test_runtime_rejects_wildcard_host_ip(self):
+        for value in ("0.0.0.0", ""):
+            with self.subTest(host_ip=value):
+                data = runtime_inspect()
+                data["NetworkSettings"]["Ports"]["8080/tcp"][0]["HostIp"] = value
+                with self.assertRaises(ValueError):
+                    validate_runtime_inspect(data)
+
+    def test_runtime_rejects_wildcard_hostconfig_binding(self):
+        data = runtime_inspect()
+        data["HostConfig"]["PortBindings"]["8080/tcp"][0]["HostIp"] = "0.0.0.0"
+        with self.assertRaises(ValueError):
+            validate_runtime_inspect(data)
+
 
 if __name__ == "__main__":
     unittest.main()
