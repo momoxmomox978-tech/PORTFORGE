@@ -18,7 +18,7 @@ BASE_URL = "http://127.0.0.1:8080"
 SERVICE_KEYS = {
     "build", "image", "healthcheck", "environment", "ports", "restart",
     "read_only", "tmpfs", "security_opt", "cap_drop", "mem_limit",
-    "cpus", "pids_limit",
+    "cpus", "pids_limit", "networks",
 }
 BUILD_KEYS = {"context", "dockerfile"}
 HEALTHCHECK_KEYS = {"test", "interval", "timeout", "retries", "start_period"}
@@ -56,6 +56,7 @@ def validate_compose_config(config):
     health = service.get("healthcheck")
     _require(isinstance(health, dict) and set(health) <= HEALTHCHECK_KEYS,
              "healthcheck is missing or contains unsupported options")
+    _require(service.get("networks", {"default": None}) == {"default": None}, "only the default private Compose network is allowed")
     _require(service.get("restart") == "no", "automatic restart policy is not allowed")
     _require(service.get("read_only") is True, "container root filesystem must be read-only")
     _require(service.get("tmpfs") == ["/tmp"], "exactly one /tmp tmpfs mount is required")
