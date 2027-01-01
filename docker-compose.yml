@@ -21,6 +21,9 @@ services:
     ports:
       - "127.0.0.1:8080:8080/tcp"
     restart: "no"
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.5
     read_only: true
     tmpfs:
       - /tmp
