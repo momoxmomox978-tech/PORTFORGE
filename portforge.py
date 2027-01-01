@@ -166,16 +166,42 @@ def validate_compose():
 
 
 def _parse_compose_ps(output):
+    """Parse Compose process output as a JSON array, object, or JSON Lines."""
     output = output.strip()
     if not output:
         return []
-    parsed = json.loads(output)
-    if isinstance(parsed, list):
-        return parsed
-    if isinstance(parsed, dict):
-        return [parsed]
-    # Compatibility with Compose versions that emit JSON Lines.
-    return [json.loads(line) for line in output.splitlines() if line.strip()]
+
+    # Compose may emit a single JSON array or a single JSON object.
+    try:
+        parsed = json.loads(output)
+    except json.JSONDecodeError:
+        parsed = None
+    else:
+        if isinstance(parsed, list):
+            _require(all(isinstance(row, dict) for row in parsed),
+                     "Compose process output must contain JSON objects")
+            return parsed
+        if isinstance(parsed, dict):
+            return [parsed]
+        raise ValueError("Compose process output must be a JSON object or array")
+
+    # JSON Lines contains one independent object on each non-empty line.
+    rows = []
+    for line_number, line in enumerate(output.splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(
+                f"invalid Compose JSON on line {line_number}"
+            ) from exc
+        if not isinstance(row, dict):
+            raise ValueError(
+                f"Compose JSON line {line_number} must contain an object"
+            )
+        rows.append(row)
+    return rows
 
 
 def verify_runtime():
