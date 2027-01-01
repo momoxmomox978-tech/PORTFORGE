@@ -151,6 +151,27 @@ class APISecurityTests(unittest.TestCase):
         self.assertNotIn('"id"', event)
         self.assertTrue(event["request_id"])
 
+    def test_unknown_method_returns_json_405(self):
+        request = Request(self.base + "/health", method="FOO")
+        try:
+            response = urlopen(request, timeout=3)
+        except HTTPError as error:
+            response = error
+        with response:
+            self.assertEqual(response.status, 405)
+            self.assertEqual(json.loads(response.read().decode("utf-8"))["error"], "method not allowed")
+            self.assertTrue(response.headers["X-Request-ID"])
+            self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+
+    def test_non_canonical_record_ids_are_rejected(self):
+        for path in ("/secure/records/02", "/secure/records//2", "/secure/records/1/../2"):
+            with self.subTest(path=path):
+                status, _, _ = self.request_json(path)
+                self.assertIn(status, (400, 404))
+
+    def test_handler_has_socket_timeout(self):
+        self.assertTrue(APP.Handler.timeout and APP.Handler.timeout > 0)
+
 
 if __name__ == "__main__":
     unittest.main()
