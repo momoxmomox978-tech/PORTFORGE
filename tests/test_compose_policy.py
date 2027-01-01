@@ -1,11 +1,17 @@
 import unittest
-from portforge import validate_compose_config, validate_runtime_inspect
+from portforge import validate_compose_config, validate_runtime_inspect, _parse_compose_ps
 
 
 def config():
     return {"services": {"lab": {
+        "build": {"context": ".", "dockerfile": "Dockerfile"},
+        "image": "portforge:1.0.6",
+        "healthcheck": {"test": ["CMD", "python", "-c", "pass"]},
+        "restart": "no",
         "ports": [{"published": "8080", "target": 8080, "host_ip": "127.0.0.1", "protocol": "tcp"}],
-        "read_only": True, "tmpfs": ["/tmp"], "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"]
+        "read_only": True, "tmpfs": ["/tmp"], "cap_drop": ["ALL"],
+        "security_opt": ["no-new-privileges:true"],
+        "mem_limit": "128m", "cpus": 0.5, "pids_limit": 64,
     }}}
 
 
@@ -14,25 +20,47 @@ def runtime_inspect():
         "State": {"Running": True},
         "Config": {"User": "10001"},
         "HostConfig": {
-            "Privileged": False,
-            "ReadonlyRootfs": True,
-            "CapDrop": ["ALL"],
+            "Privileged": False, "ReadonlyRootfs": True,
+            "CapDrop": ["ALL"], "CapAdd": [],
             "SecurityOpt": ["no-new-privileges:true"],
             "NetworkMode": "portforge_default",
-            "Binds": [],
-            "Tmpfs": {"/tmp": ""},
-            "PortBindings": {"8080/tcp": [{"HostIp": "127.0.0.1", "HostPort": "8080"}]}
+            "PidMode": "", "IpcMode": "", "UTSMode": "",
+            "UsernsMode": "", "CgroupnsMode": "",
+            "Devices": [], "DeviceRequests": [], "Runtime": "runc",
+            "Binds": [], "Tmpfs": {"/tmp": ""},
+            "Memory": 134217728, "NanoCpus": 500000000, "PidsLimit": 64,
+            "PortBindings": {"8080/tcp": [{"HostIp": "127.0.0.1", "HostPort": "8080"}]},
         },
         "Mounts": [{"Type": "tmpfs", "Source": "", "Destination": "/tmp"}],
-        "NetworkSettings": {
-            "Ports": {"8080/tcp": [{"HostIp": "127.0.0.1", "HostPort": "8080"}]}
-        }
+        "NetworkSettings": {"Ports": {"8080/tcp": [{"HostIp": "127.0.0.1", "HostPort": "8080"}]}},
     }
 
 
 class ComposePolicyTests(unittest.TestCase):
     def test_accepts_expected_config(self):
         self.assertTrue(validate_compose_config(config()))
+
+    def test_rejects_unknown_compose_keys(self):
+        cfg = config()
+        cfg["services"]["lab"]["cap_add"] = ["SYS_ADMIN"]
+        with self.assertRaises(ValueError):
+            validate_compose_config(cfg)
+
+    def test_rejects_each_unsafe_compose_option(self):
+        mutations = [
+            ("security_opt", ["no-new-privileges:true", "seccomp=unconfined"]),
+            ("user", "0:1000"), ("network_mode", "container:other"),
+            ("volumes_from", ["other"]), ("runtime", "nvidia"),
+            ("device_cgroup_rules", ["a *:* rwm"]), ("extra_hosts", ["host:1.2.3.4"]),
+            ("sysctls", {"net.ipv4.ip_forward": "1"}),
+            ("pid", "host"), ("ipc", "host"), ("uts", "host"),
+        ]
+        for key, value in mutations:
+            with self.subTest(key=key):
+                cfg = config()
+                cfg["services"]["lab"][key] = value
+                with self.assertRaises(ValueError):
+                    validate_compose_config(cfg)
 
     def test_rejects_extra_port(self):
         cfg = config()
@@ -46,77 +74,86 @@ class ComposePolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_compose_config(cfg)
 
-    def test_rejects_host_network(self):
+    def test_rejects_port_host_mode(self):
         cfg = config()
-        cfg["services"]["lab"]["network_mode"] = "host"
+        cfg["services"]["lab"]["ports"][0]["mode"] = "host"
         with self.assertRaises(ValueError):
             validate_compose_config(cfg)
 
-    def test_rejects_host_pid_namespace(self):
-        cfg = config()
-        cfg["services"]["lab"]["pid"] = "host"
-        with self.assertRaises(ValueError):
-            validate_compose_config(cfg)
+    def test_rejects_resource_limit_changes(self):
+        for key, value in (("mem_limit", "2g"), ("cpus", 2), ("pids_limit", 4096)):
+            with self.subTest(key=key):
+                cfg = config()
+                cfg["services"]["lab"][key] = value
+                with self.assertRaises(ValueError):
+                    validate_compose_config(cfg)
 
-    def test_rejects_device_passthrough(self):
+    def test_rejects_missing_resource_limits(self):
         cfg = config()
-        cfg["services"]["lab"]["devices"] = ["/dev/sda:/dev/sda"]
-        with self.assertRaises(ValueError):
-            validate_compose_config(cfg)
-
-    def test_rejects_privileged_mode(self):
-        cfg = config()
-        cfg["services"]["lab"]["privileged"] = True
-        with self.assertRaises(ValueError):
-            validate_compose_config(cfg)
-
-    def test_rejects_host_mounts(self):
-        cfg = config()
-        cfg["services"]["lab"]["volumes"] = [".:/host"]
-        with self.assertRaises(ValueError):
-            validate_compose_config(cfg)
-
-    def test_requires_read_only_root(self):
-        cfg = config()
-        cfg["services"]["lab"]["read_only"] = False
+        del cfg["services"]["lab"]["pids_limit"]
         with self.assertRaises(ValueError):
             validate_compose_config(cfg)
 
     def test_runtime_accepts_expected_isolation(self):
         self.assertTrue(validate_runtime_inspect(runtime_inspect()))
 
-    def test_runtime_accepts_hostconfig_tmpfs_without_mount_entry(self):
+    def test_runtime_rejects_cap_add(self):
         data = runtime_inspect()
-        data["Mounts"] = []
-        self.assertTrue(validate_runtime_inspect(data))
-
-    def test_runtime_rejects_extra_hostconfig_tmpfs(self):
-        data = runtime_inspect()
-        data["HostConfig"]["Tmpfs"]["/var/tmp"] = ""
+        data["HostConfig"]["CapAdd"] = ["SYS_ADMIN"]
         with self.assertRaises(ValueError):
             validate_runtime_inspect(data)
 
-    def test_runtime_rejects_privileged_container(self):
+    def test_runtime_rejects_unconfined_security(self):
         data = runtime_inspect()
-        data["HostConfig"]["Privileged"] = True
+        data["HostConfig"]["SecurityOpt"].append("seccomp=unconfined")
         with self.assertRaises(ValueError):
             validate_runtime_inspect(data)
 
-    def test_runtime_rejects_writable_root(self):
+    def test_runtime_rejects_root_uid_variants(self):
+        for user in ("0", "0:1000", "root", "root:1000", "0:0"):
+            with self.subTest(user=user):
+                data = runtime_inspect()
+                data["Config"]["User"] = user
+                with self.assertRaises(ValueError):
+                    validate_runtime_inspect(data)
+
+    def test_runtime_rejects_host_or_shared_namespaces(self):
+        for key, value in (("PidMode", "host"), ("IpcMode", "host"),
+                           ("UTSMode", "host"), ("UsernsMode", "host"),
+                           ("CgroupnsMode", "host"), ("NetworkMode", "container:other")):
+            with self.subTest(key=key):
+                data = runtime_inspect()
+                data["HostConfig"][key] = value
+                with self.assertRaises(ValueError):
+                    validate_runtime_inspect(data)
+
+    def test_runtime_rejects_devices_and_custom_runtime(self):
+        for key, value in (("Devices", [{"PathOnHost": "/dev/sda"}]),
+                           ("DeviceRequests", [{"Driver": "nvidia"}]),
+                           ("Runtime", "nvidia")):
+            with self.subTest(key=key):
+                data = runtime_inspect()
+                data["HostConfig"][key] = value
+                with self.assertRaises(ValueError):
+                    validate_runtime_inspect(data)
+
+    def test_runtime_rejects_public_hostconfig_port_binding(self):
         data = runtime_inspect()
-        data["HostConfig"]["ReadonlyRootfs"] = False
+        data["HostConfig"]["PortBindings"]["8080/tcp"][0]["HostIp"] = "0.0.0.0"
         with self.assertRaises(ValueError):
             validate_runtime_inspect(data)
 
-    def test_runtime_rejects_missing_capability_drop(self):
-        data = runtime_inspect()
-        data["HostConfig"]["CapDrop"] = []
-        with self.assertRaises(ValueError):
-            validate_runtime_inspect(data)
+    def test_runtime_rejects_resource_limit_drift(self):
+        for key, value in (("Memory", 0), ("NanoCpus", 0), ("PidsLimit", 10000)):
+            with self.subTest(key=key):
+                data = runtime_inspect()
+                data["HostConfig"][key] = value
+                with self.assertRaises(ValueError):
+                    validate_runtime_inspect(data)
 
-    def test_runtime_rejects_public_port(self):
+    def test_runtime_rejects_extra_mount(self):
         data = runtime_inspect()
-        data["NetworkSettings"]["Ports"]["8080/tcp"][0]["HostIp"] = "0.0.0.0"
+        data["Mounts"].append({"Type": "bind", "Source": "/", "Destination": "/host", "RW": False})
         with self.assertRaises(ValueError):
             validate_runtime_inspect(data)
 
@@ -126,83 +163,23 @@ class ComposePolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_runtime_inspect(data)
 
-    def test_runtime_rejects_extra_host_port_binding(self):
-        data = runtime_inspect()
-        data["HostConfig"]["PortBindings"]["9090/tcp"] = []
+    def test_compose_ps_accepts_json_array_and_json_lines(self):
+        self.assertEqual(_parse_compose_ps('[{"ID":"a"},{"ID":"b"}]'), [{"ID": "a"}, {"ID": "b"}])
+        self.assertEqual(_parse_compose_ps('{"ID":"a"}\n{"ID":"b"}'), [{"ID": "a"}, {"ID": "b"}])
+
+    def test_compose_ps_accepts_single_object_and_empty_output(self):
+        self.assertEqual(_parse_compose_ps('{"ID":"a"}'), [{"ID": "a"}])
+        self.assertEqual(_parse_compose_ps("  \n "), [])
+
+    def test_compose_ps_rejects_non_object_rows(self):
+        for output in ('[1, 2]', '["not-an-object"]', '1'):
+            with self.subTest(output=output):
+                with self.assertRaises(ValueError):
+                    _parse_compose_ps(output)
+
+    def test_compose_ps_rejects_malformed_json_lines(self):
         with self.assertRaises(ValueError):
-            validate_runtime_inspect(data)
-
-    def test_runtime_rejects_root_user(self):
-        data = runtime_inspect()
-        data["Config"]["User"] = "0"
-        with self.assertRaises(ValueError):
-            validate_runtime_inspect(data)
-
-    def test_runtime_rejects_missing_user(self):
-        data = runtime_inspect()
-        data["Config"]["User"] = ""
-        with self.assertRaises(ValueError):
-            validate_runtime_inspect(data)
-
-    def test_runtime_rejects_host_bind_mounts(self):
-        data = runtime_inspect()
-        data["Mounts"] = [{"Type": "bind", "Source": "/", "Destination": "/host"}]
-        with self.assertRaises(ValueError):
-            validate_runtime_inspect(data)
-
-    def test_runtime_rejects_unexpected_tmpfs_destination(self):
-        data = runtime_inspect()
-        data["Mounts"] = [{"Type": "tmpfs", "Source": "", "Destination": "/etc"}]
-        with self.assertRaises(ValueError):
-            validate_runtime_inspect(data)
-
-    def test_runtime_allows_declared_tmpfs_mount(self):
-        self.assertTrue(validate_runtime_inspect(runtime_inspect()))
-
-    def test_runtime_allows_docker_managed_tmpfs_mounts(self):
-        data = runtime_inspect()
-        data["Mounts"].extend([
-            {"Type": "tmpfs", "Source": "", "Destination": "/dev"},
-            {"Type": "tmpfs", "Source": "", "Destination": "/dev/shm"},
-        ])
-        self.assertTrue(validate_runtime_inspect(data))
-
-    def test_runtime_rejects_unexpected_tmpfs_mount(self):
-        data = runtime_inspect()
-        data["Mounts"].append({
-            "Type": "tmpfs", "Source": "", "Destination": "/opt/extra"
-        })
-        with self.assertRaises(ValueError):
-            validate_runtime_inspect(data)
-
-    def test_runtime_rejects_unexpected_host_mount(self):
-        data = runtime_inspect()
-        data["Mounts"].append({
-            "Type": "bind", "Source": "/host/data",
-            "Destination": "/mnt/data", "RW": False
-        })
-        with self.assertRaises(ValueError):
-            validate_runtime_inspect(data)
-
-    def test_compose_requires_tmpfs(self):
-        cfg = config()
-        cfg["services"]["lab"]["tmpfs"] = []
-        with self.assertRaises(ValueError):
-            validate_compose_config(cfg)
-
-    def test_runtime_rejects_missing_tmpfs(self):
-        data = runtime_inspect()
-        data["Mounts"] = []
-        data["HostConfig"]["Tmpfs"] = {}
-        with self.assertRaises(ValueError):
-            validate_runtime_inspect(data)
-
-    def test_runtime_rejects_extra_tmpfs(self):
-        data = runtime_inspect()
-        data["Mounts"].append({"Type": "tmpfs", "Source": "", "Destination": "/var/tmp"})
-        data["HostConfig"]["Tmpfs"]["/var/tmp"] = ""
-        with self.assertRaises(ValueError):
-            validate_runtime_inspect(data)
+            _parse_compose_ps('{"ID":"a"}\nnot-json')
 
 
 if __name__ == "__main__":

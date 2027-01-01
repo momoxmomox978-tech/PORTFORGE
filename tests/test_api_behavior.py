@@ -61,10 +61,10 @@ class ApiBehaviorTests(unittest.TestCase):
         self.assertIn("This container only", payload["scope"])
 
     def test_fixed_route_denies_missing_identity(self):
-        self.assertEqual(self.request("/secure/records/1")["status"], 403)
+        self.assertEqual(self.request("/secure/records/1")["status"], 404)
 
     def test_fixed_route_denies_wrong_owner(self):
-        self.assertEqual(self.request("/secure/records/2", user="trainee")["status"], 403)
+        self.assertEqual(self.request("/secure/records/2", user="trainee")["status"], 404)
 
     def test_fixed_route_allows_record_owner(self):
         result = self.request("/secure/records/1", user="trainee")

@@ -65,8 +65,8 @@ class APISecurityTests(unittest.TestCase):
 
     def test_secure_route_denies_wrong_owner(self):
         status, payload, _ = self.request_json("/secure/records/2", {"X-Lab-User": "trainee"})
-        self.assertEqual(status, 403)
-        self.assertEqual(payload["error"], "forbidden")
+        self.assertEqual(status, 404)
+        self.assertEqual(payload["error"], "record not found")
 
     def test_secure_route_allows_owner(self):
         status, payload, _ = self.request_json("/secure/records/2", {"X-Lab-User": "instructor"})
@@ -129,6 +129,26 @@ class APISecurityTests(unittest.TestCase):
         _, _, headers = self.request_json("/missing")
         self.assertNotIn("Allow", headers)
 
+
+    def test_unknown_method_returns_json_405(self):
+        from http.client import HTTPConnection
+        conn = HTTPConnection("127.0.0.1", self.server.server_port, timeout=3)
+        conn.putrequest("FROBNICATE", "/health")
+        conn.endheaders()
+        response = conn.getresponse()
+        payload = json.loads(response.read().decode("utf-8"))
+        self.assertEqual(response.status, 405)
+        self.assertEqual(payload["error"], "method not allowed")
+        self.assertEqual(response.getheader("Allow"), "GET")
+        conn.close()
+
+    def test_noncanonical_record_paths_are_rejected(self):
+        for path in ("/api/records//2", "/api/records/1/../2", "/api/records/02",
+                     "/secure/records/02", "/secure/records/1/../2"):
+            with self.subTest(path=path):
+                status, _, _ = self.request_json(path)
+                self.assertEqual(status, 400)
+
     def test_request_id_matches_audit_event(self):
         output = io.StringIO()
         with redirect_stdout(output):
@@ -143,7 +163,7 @@ class APISecurityTests(unittest.TestCase):
         event = json.loads(output.getvalue().strip().splitlines()[-1])
         self.assertEqual(event["event"], "api_response")
         self.assertEqual(event["route"], "secure_record")
-        self.assertEqual(event["status"], 403)
+        self.assertEqual(event["status"], 404)
         self.assertNotIn("private-user", output.getvalue())
         self.assertNotIn("private=query", output.getvalue())
         _, _, headers = self.request_json("/health")

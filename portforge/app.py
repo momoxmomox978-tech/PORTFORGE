@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import re
+import socket
 from urllib.parse import urlparse
 from uuid import uuid4
 
@@ -13,11 +15,17 @@ RECORDS = {
     1: {"id": 1, "owner": "trainee", "note": "Welcome to the records exercise."},
     2: {"id": 2, "owner": "instructor", "note": "Restricted training record", "flag": FLAG},
 }
+RECORD_PATH = re.compile(r"^/(?:api|secure)/records/([1-9][0-9]{0,9})$")
 
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "PORTFORGE-Lab/1.0.6"
     sys_version = ""
+    timeout = 5
+
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(self.timeout)
 
     def send_json(self, status, payload):
         body = json.dumps(payload).encode("utf-8")
@@ -34,10 +42,22 @@ class Handler(BaseHTTPRequestHandler):
         if status == 405:
             self.send_header("Allow", "GET")
         self.end_headers()
+        # Audit before writing: a completed response must have a visible audit event.
+        self._audit_response(status, request_id)
         try:
             self.wfile.write(body)
-        finally:
-            self._audit_response(status, request_id)
+        except (BrokenPipeError, ConnectionResetError, socket.timeout):
+            # The request is already audited; disconnected clients should not pollute stderr.
+            return
+
+    def send_error(self, code, message=None, explain=None):
+        # BaseHTTPRequestHandler uses this for unknown methods and malformed requests.
+        if code == 501:
+            self.send_json(405, {"error": "method not allowed", "allowed": ["GET"]})
+        elif code == 414:
+            self.send_json(414, {"error": "request target too long"})
+        else:
+            self.send_json(code if 400 <= code < 500 else 400, {"error": "bad request"})
 
     def _audit_response(self, status, request_id):
         path = urlparse(self.path).path
@@ -80,11 +100,12 @@ class Handler(BaseHTTPRequestHandler):
                 "scope": "This container only. Do not test other hosts or ports."
             })
             return
-        if path.startswith("/api/records/"):
-            self._get_record(path, enforce_owner=False)
+        match = RECORD_PATH.fullmatch(path)
+        if match:
+            self._get_record(int(match.group(1)), enforce_owner=path.startswith("/secure/"))
             return
-        if path.startswith("/secure/records/"):
-            self._get_record(path, enforce_owner=True)
+        if path.startswith(("/api/records/", "/secure/records/")):
+            self.send_json(400, {"error": "record path must use a canonical positive integer ID"})
             return
         self.send_json(404, {"error": "not found"})
 
@@ -113,15 +134,7 @@ class Handler(BaseHTTPRequestHandler):
     do_TRACE = _method_not_allowed
     do_CONNECT = _method_not_allowed
 
-    def _get_record(self, path, enforce_owner):
-        raw_id = path.rsplit("/", 1)[1]
-        if len(raw_id) > 10 or not raw_id.isascii() or not raw_id.isdecimal():
-            self.send_json(400, {"error": "record ID must be a positive integer"})
-            return
-        record_id = int(raw_id)
-        if record_id < 1:
-            self.send_json(400, {"error": "record ID must be a positive integer"})
-            return
+    def _get_record(self, record_id, enforce_owner):
         record = RECORDS.get(record_id)
         if record is None:
             self.send_json(404, {"error": "record not found"})
@@ -129,12 +142,18 @@ class Handler(BaseHTTPRequestHandler):
         if enforce_owner:
             lab_user = self.headers.get("X-Lab-User", "")
             if not lab_user or lab_user != record["owner"]:
-                self.send_json(403, {"error": "forbidden", "lesson": "object ownership must be checked"})
+                # Keep object existence private on the defensive route.
+                self.send_json(404, {"error": "record not found"})
                 return
         self.send_json(200, record)
 
     def log_message(self, fmt, *args):
         return
+
+
+class BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 32
 
 
 if __name__ == "__main__":
@@ -146,4 +165,4 @@ if __name__ == "__main__":
         raise SystemExit("PORTFORGE_PORT must be an integer")
     if not 1 <= port <= 65535:
         raise SystemExit("PORTFORGE_PORT must be between 1 and 65535")
-    ThreadingHTTPServer((host, port), Handler).serve_forever()
+    BoundedThreadingHTTPServer((host, port), Handler).serve_forever()
