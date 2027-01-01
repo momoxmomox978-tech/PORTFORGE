@@ -167,6 +167,20 @@ class ComposePolicyTests(unittest.TestCase):
         self.assertEqual(_parse_compose_ps('[{"ID":"a"},{"ID":"b"}]'), [{"ID": "a"}, {"ID": "b"}])
         self.assertEqual(_parse_compose_ps('{"ID":"a"}\n{"ID":"b"}'), [{"ID": "a"}, {"ID": "b"}])
 
+    def test_compose_ps_accepts_single_object_and_empty_output(self):
+        self.assertEqual(_parse_compose_ps('{"ID":"a"}'), [{"ID": "a"}])
+        self.assertEqual(_parse_compose_ps("  \n "), [])
+
+    def test_compose_ps_rejects_non_object_rows(self):
+        for output in ('[1, 2]', '["not-an-object"]', '1'):
+            with self.subTest(output=output):
+                with self.assertRaises(ValueError):
+                    _parse_compose_ps(output)
+
+    def test_compose_ps_rejects_malformed_json_lines(self):
+        with self.assertRaises(ValueError):
+            _parse_compose_ps('{"ID":"a"}\nnot-json')
+
 
 if __name__ == "__main__":
     unittest.main()
