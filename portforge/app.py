@@ -18,6 +18,7 @@ RECORDS = {
 class Handler(BaseHTTPRequestHandler):
     server_version = "PORTFORGE-Lab/1.0.6"
     sys_version = ""
+    timeout = 10
 
     def send_json(self, status, payload):
         body = json.dumps(payload).encode("utf-8")
@@ -34,10 +35,13 @@ class Handler(BaseHTTPRequestHandler):
         if status == 405:
             self.send_header("Allow", "GET")
         self.end_headers()
+        # Audit before the body reaches the client so the log line is always
+        # visible by the time the caller has read the response.
+        self._audit_response(status, request_id)
         try:
             self.wfile.write(body)
-        finally:
-            self._audit_response(status, request_id)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def _audit_response(self, status, request_id):
         path = urlparse(self.path).path
@@ -61,8 +65,17 @@ class Handler(BaseHTTPRequestHandler):
         }
         print(json.dumps(event, separators=(",", ":")), flush=True)
 
+    def send_error(self, code, message=None, explain=None):
+        if code == 501:
+            self._method_not_allowed()
+            return
+        super().send_error(code, message, explain)
+
     def do_GET(self):
         path = urlparse(self.path).path
+        if "//" in path or "/../" in path or "/./" in path or (path != "/" and path.endswith("/")):
+            self.send_json(404, {"error": "not found"})
+            return
         if path == "/health":
             self.send_json(200, {"status": "ok", "service": "portforge-lab", "version": VERSION})
             return
@@ -119,7 +132,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "record ID must be a positive integer"})
             return
         record_id = int(raw_id)
-        if record_id < 1:
+        if record_id < 1 or str(record_id) != raw_id:
             self.send_json(400, {"error": "record ID must be a positive integer"})
             return
         record = RECORDS.get(record_id)
