@@ -163,7 +163,7 @@ class APISecurityTests(unittest.TestCase):
         event = json.loads(output.getvalue().strip().splitlines()[-1])
         self.assertEqual(event["event"], "api_response")
         self.assertEqual(event["route"], "secure_record")
-        self.assertEqual(event["status"], 403)
+        self.assertEqual(event["status"], 404)
         self.assertNotIn("private-user", output.getvalue())
         self.assertNotIn("private=query", output.getvalue())
         _, _, headers = self.request_json("/health")
